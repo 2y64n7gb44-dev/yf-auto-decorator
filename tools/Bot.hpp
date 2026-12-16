@@ -1,0 +1,21 @@
+#pragma once
+// Plays levels in the real game with scripted input. Developer tool, not in release builds.
+#include <functional>
+#include <string>
+#include <vector>
+
+struct BotStep { float x, y; double vy; bool ground, down; };
+struct BotRun {
+    std::string objects;                                  // object strings, ground at y 90... as saved by the game
+    std::function<bool(BotStep const&)> input;            // called every physics step: hold the button?
+    std::string level;                                    // instead of objects: a whole level string
+    int track = 0;                                        // song of the game
+    bool shots = false;                                   // screenshots while playing
+    float until = 1e9f;                                   // stop here; otherwise at the end of the level or the first death
+};
+struct BotResult { std::vector<BotStep> steps; bool died = false, completed = false; float x = 0, y = 0; int killer = 0; };
+/// Plays the runs one after another, calls done for each of them.
+void botPlay(std::vector<BotRun> runs, std::function<void(size_t, BotResult const&)> done, std::function<void()> finished);
+void devPhysics();
+void devBuiltLevels();
+void devBuildTest();

@@ -1,0 +1,174 @@
+#include "Bot.hpp"
+#include "LevelBuilder.hpp"
+#include "MusicSelector.hpp"
+#include <Geode/Geode.hpp>
+#include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/PlayLayer.hpp>
+#include <fstream>
+using namespace geode::prelude;
+std::string devOut();
+void devScreenshot(std::string const& name);
+
+namespace {
+    class Bot : public CCNode {
+    public:
+        std::vector<BotRun> runs;
+        std::function<void(size_t, BotResult const&)> done;
+        std::function<void()> finished;
+        size_t index = 0;
+        BotResult result;
+        float nextShot = 0; int shot = 0;
+        void takeShot(float) { if (active) devScreenshot(fmt::format("played_{}_{}", index, shot++)); }
+        bool active = false, down = false, ended = false;
+        static Bot* get() { static Bot* b = [] { auto n = new Bot; n->init(); return n; }(); return b; }
+        void later(SEL_SCHEDULE s, float t) { CCScheduler::get()->scheduleSelector(s, this, t, 0, 0.f, false); }
+
+        void next(float) {
+            if (index >= runs.size()) { CCScheduler::get()->setTimeScale(1); return finished(); }
+            result = {};
+            down = ended = false;
+            auto level = GJGameLevel::create();
+            level->m_levelName = "bot";
+            level->m_audioTrack = runs[index].track;
+            level->m_levelType = GJLevelType::Editor;
+            level->m_levelString = ZipUtils::compressString("kS38,1_40_2_125_3_255_11_255_12_255_13_255_4_-1_6_1000_7_1_15_1_18_0_8_1|1_0_2_102_3_255_11_255_12_255_13_255_4_-1_6_1001_7_1_15_1_18_0_8_1|,kA13,0,kA15,0,kA16,0,kA14,,kA6,0,kA7,0,kA17,0,kA18,0,kS39,0,kA2,0,kA3,0,kA8,0,kA4,0,kA9,0,kA10,0,kA11,0;" + runs[index].objects, false, 0, 11);
+            if (auto const& full = runs[index].level; !full.empty()) level->m_levelString = full.starts_with("H4sI") ? full : ZipUtils::compressString(full, false, 0, 11);
+            nextShot = 900; shot = 0;
+            active = true;
+            CCDirector::get()->replaceScene(PlayLayer::scene(level, false));
+        }
+        void step(GJBaseGameLayer* layer) {
+            if (!active || ended) return;
+            auto p = layer->m_player1;
+            if (!p) return;
+            BotStep s {static_cast<float>(p->getPositionX()), static_cast<float>(p->getPositionY()), p->m_yVelocity, p->m_isOnGround, down};
+            result.steps.push_back(s);
+            result.x = s.x; result.y = s.y;
+            if (result.steps.size() % 480 == 0) {
+                static std::ofstream sync(devOut() + "/sync.txt");
+                auto engine = FMODAudioEngine::sharedEngine();
+                sync << index << " level " << result.steps.size() / 240.f << " music " << engine->getMusicTimeMS(0) / 1000.f << " " << std::string(engine->getActiveMusic(0)) << std::endl;
+            }
+            if (s.x > runs[index].until) return this->end();
+            if (runs[index].shots && s.x > nextShot) nextShot += 1500, later(schedule_selector(Bot::takeShot), 0.f);
+            bool want = runs[index].input(s);
+            if (want != down) { down = want; layer->handleButton(want, 1, true); }
+        }
+        void end() {
+            if (ended) return;
+            ended = true;
+            later(schedule_selector(Bot::leave), 0.05f);
+        }
+        void leave(float) {
+            active = false;
+            done(index, result);
+            ++index;
+            CCDirector::get()->replaceScene(CCScene::create());
+            later(schedule_selector(Bot::next), 0.1f);
+        }
+    };
+}
+
+class $modify(GJBaseGameLayer) {
+    void processCommands(float dt, bool half, bool last) {
+        GJBaseGameLayer::processCommands(dt, half, last);
+        if (typeinfo_cast<PlayLayer*>(static_cast<GJBaseGameLayer*>(this))) Bot::get()->step(this);
+    }
+};
+class $modify(PlayLayer) {
+    // The game pauses itself when its window loses the focus.
+    void pauseGame(bool unfocused) { if (!Bot::get()->active) PlayLayer::pauseGame(unfocused); }
+    void destroyPlayer(PlayerObject* player, GameObject* object) {
+        auto bot = Bot::get();
+        // The game calls this once at the start for its own anti-cheat spike.
+        bool fake = object && object == m_anticheatSpike;
+        if (bot->active && !fake && !bot->ended) { bot->result.died = true; bot->result.killer = object ? object->m_objectID : 0; bot->end(); }
+        PlayLayer::destroyPlayer(player, object);
+    }
+    void levelComplete() {
+        auto bot = Bot::get();
+        if (bot->active) { bot->result.completed = true; bot->end(); return; }
+        PlayLayer::levelComplete();
+    }
+};
+
+void botPlay(std::vector<BotRun> runs, std::function<void(size_t, BotResult const&)> done, std::function<void()> finished) {
+    auto b = Bot::get();
+    b->runs = std::move(runs); b->done = std::move(done); b->finished = std::move(finished); b->index = 0;
+    b->later(schedule_selector(Bot::next), 0.1f);
+}
+
+// YFAD_BOT="first seed,count,seconds,time scale": every difficulty with each seed
+void devBuiltLevels() {
+    using namespace yfad;
+    int first = 1, count = 2, seconds = 40; float scale = 4;
+    if (auto v = std::getenv("YFAD_BOT")) std::sscanf(v, "%d,%d,%d,%f", &first, &count, &seconds, &scale);
+    struct Case { BuildConfig config; BuildResult level; Simulator sim; Simulator::State state; size_t next = 0; float drift = 0, driftX = 0; bool down = false; };
+    static std::vector<std::unique_ptr<Case>> cases;
+    static int failed = 0;
+    std::vector<BotRun> runs;
+    for (int seed = first; seed < first + count; ++seed) for (int d = 0; d < kDifficultyCount; ++d) {
+        BuildConfig config;
+        config.seed = seed; config.seconds = seconds; config.difficulty = static_cast<Difficulty>(d);
+        auto song = GJGameLevel::create();
+        song->m_audioTrack = music::pick(d, static_cast<float>(d), -1);
+        config.beat = music::beatOf(song, 0);
+        auto level = LevelBuilder::build(config);
+        auto c = std::make_unique<Case>(Case {config, level, Simulator(level.objects)});
+        BotRun run;
+        run.track = song->m_audioTrack;
+        for (auto const& o : level.objects) run.objects += fmt::format("1,{},2,{},3,{}{};", o.id, o.x, o.y, (o.flipX ? ",4,1" : std::string()) + (o.flipY ? ",5,1" : ""));
+        run.input = [c = c.get()](BotStep const& s) {
+            float off = std::abs(s.y - 90 - static_cast<float>(c->state.y));
+            if (off > 0.5f && s.x < c->level.endX - 700) {
+                static std::ofstream trace(devOut() + "/drift.txt");
+                trace << c->config.seed << "/" << static_cast<int>(c->config.difficulty) << " x " << s.x << " game " << s.y - 90 << " v " << s.vy << " g " << s.ground
+                      << " sim " << c->state.y << " v " << c->state.v << " g " << c->state.ground << " mode " << static_cast<int>(c->state.mode) << " down " << s.down << "\n";
+            }
+            if (off > c->drift && s.x < c->level.endX - 700) c->drift = off, c->driftX = s.x;
+            while (c->next < c->level.solution.size() && c->level.solution[c->next].x <= s.x + 0.01f) c->down = c->level.solution[c->next++].down;
+            c->sim.step(c->state, c->down);
+            return c->down;
+        };
+        runs.push_back(run);
+        cases.push_back(std::move(c));
+    }
+    CCScheduler::get()->setTimeScale(scale);
+    static std::ofstream f(devOut() + "/bot.txt");
+    botPlay(runs, [](size_t i, BotResult const& r) {
+        auto& c = *cases[i];
+        if (!r.completed) ++failed;
+        f << (r.completed ? "ok   " : "FAIL ") << "seed " << c.config.seed << " difficulty " << static_cast<int>(c.config.difficulty) << " x " << r.x << " of " << c.level.endX
+          << " y " << r.y - 90 << " killer " << r.killer << " drift " << c.drift << " at " << c.driftX << " mode " << static_cast<int>(c.state.mode) << std::endl;
+    }, [] { f << "DONE, " << failed << " failed" << std::endl; std::ofstream(devOut() + "/done.txt") << "ok"; TerminateProcess(GetCurrentProcess(), 0); });
+}
+
+void devPhysics() {
+    struct Mode { char const* name; int portal; };
+    static std::vector<std::string> names;
+    std::vector<BotRun> runs;
+    for (auto [name, portal] : {Mode {"cube", 12}, {"ship", 13}, {"ball", 47}, {"ufo", 111}, {"wave", 660}}) for (int speed : {201, 202, 203, 1334}) {
+        BotRun r;
+        r.objects = fmt::format("1,{},2,150,3,15;1,{},2,300,3,45;", speed, portal);
+        // pad, orb and a drop from a platform, for the cube
+        if (portal == 12) r.objects += "1,35,2,1500,3,2;1,36,2,2400,3,75;1,1,2,3000,3,15;1,1,2,3030,3,15;1,1,2,3060,3,15;";
+        r.objects += "1,1,2,9000,3,810;";
+        std::string n = name;
+        r.input = [n](BotStep const& s) {
+            auto in = [&](float a, float b) { return s.x >= a && s.x < b; };
+            if (n == "cube") return in(700, 710) || in(2300, 2310) || in(2390, 2405) || in(2930, 2940);
+            if (n == "ship") return in(700, 900) || in(1200, 1300) || in(1350, 1400) || in(1800, 3000);
+            if (n == "ball") return in(700, 710) || in(1200, 1210) || in(1800, 1810);
+            if (n == "ufo") return in(700, 710) || in(800, 810) || in(850, 860) || in(1500, 1510) || (s.x > 2000 && std::fmod(s.x, 60.f) < 10);
+            return in(700, 800) || in(900, 950) || in(1000, 1400) || in(1800, 3000);
+        };
+        r.until = 3600;
+        runs.push_back(r);
+        names.push_back(n + "_" + std::to_string(speed));
+    }
+    botPlay(runs, [](size_t i, BotResult const& r) {
+        std::ofstream f(devOut() + "/phys_" + names[i] + ".csv");
+        for (auto const& s : r.steps) f << s.x << "," << s.y << "," << s.vy << "," << s.ground << "," << s.down << "\n";
+        log::info("{} steps {} died {} by {} at {} {}", names[i], r.steps.size(), r.died, r.killer, r.x, r.y);
+    }, [] { std::ofstream(devOut() + "/done.txt") << "ok"; TerminateProcess(GetCurrentProcess(), 0); });
+}

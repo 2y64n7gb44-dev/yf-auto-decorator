@@ -1,0 +1,6 @@
+build*/
+!build.bat
+.cpm/
+*.geode
+__pycache__/
+*.ppm

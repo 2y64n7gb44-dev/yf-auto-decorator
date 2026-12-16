@@ -1,0 +1,23 @@
+#pragma once
+#include "Beat.hpp"
+#include <Geode/Geode.hpp>
+
+namespace yfad::music {
+    /// Picks one of the game's own songs for a style and an energy from 0 (easy) to 9 (extreme demon).
+    /// They are always available, nothing is downloaded. Never picks the same song twice in a row.
+    int pick(int style, float energy, int current);
+
+    /// How busy the level in the editor is, on the same scale.
+    float energyOf(LevelEditorLayer* layer);
+
+    /// Newgrounds songs the user picked are something else than the default song of a new level.
+    bool hasCustomSong(GJGameLevel* level);
+
+    /// Finds the beats of the song of a level, counted from the start of the level.
+    /// Nothing is found when the song is not downloaded or has no steady beat.
+    BeatMap beatOf(LevelEditorLayer* layer);
+    BeatMap beatOf(GJGameLevel* level, float songOffset);
+
+    /// Sets the song of the level and returns its title.
+    std::string apply(GJGameLevel* level, int style, float energy);
+}

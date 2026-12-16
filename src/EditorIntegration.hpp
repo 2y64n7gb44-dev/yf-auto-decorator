@@ -1,0 +1,72 @@
+#pragma once
+#include "DecorationGenerator.hpp"
+#include "LevelBuilder.hpp"
+#include <Geode/Geode.hpp>
+
+namespace yfad {
+    /// Reads from and writes to the real Level Editor.
+    namespace editor {
+        /// Editor y coordinate of the ground; object strings and the generator count from there.
+        constexpr float kGroundY = 90.f;
+
+        /// Existing generated objects are skipped, as if they were not there.
+        std::vector<ObjInfo> readLevel(LevelEditorLayer* layer);
+        std::vector<GameObject*> findGenerated(LevelEditorLayer* layer);
+        bool isGenerated(GameObject* object);
+
+        struct RemoveResult { size_t removed = 0; };
+        /// Removes generated objects only, as one undoable action.
+        RemoveResult removeGenerated(LevelEditorLayer* layer);
+
+        /// Undoes the last generation. Fails when the user changed the level afterwards.
+        geode::Result<> undoGeneration(LevelEditorLayer* layer);
+
+        /// Objects placed by the level builder.
+        std::vector<GameObject*> findBuilt(LevelEditorLayer* layer);
+        /// Builds a playable level. Only in a level without gameplay of its own; a level that was built
+        /// before is replaced. Makes a backup first and can be undone in the editor.
+        geode::Result<BuildResult> buildLevel(LevelEditorLayer* layer, BuildConfig const& config);
+        geode::Result<size_t> removeBuilt(LevelEditorLayer* layer);
+
+        bool isPlaytesting(LevelEditorLayer* layer);
+        /// Must be called when an editor opens; undo information belongs to one editor session.
+        void resetSession();
+    }
+
+    struct JobResult {
+        size_t placed = 0, rejected = 0, replaced = 0, dropped = 0;
+        std::string error;
+        bool ok() const { return error.empty(); }
+    };
+
+    /// Places a generation in the editor, spread over several frames.
+    class GenerationJob : public cocos2d::CCNode {
+    public:
+        using Progress = std::function<void(size_t placed, size_t total)>;
+        using Done = std::function<void(JobResult const&)>;
+
+        static GenerationJob* start(LevelEditorLayer* layer, GenerationConfig const& config, Progress progress, Done done);
+        static bool isBusy();
+
+        void update(float dt) override;
+        void onExit() override;
+
+    private:
+        bool init(LevelEditorLayer* layer, GenerationConfig const& config);
+        bool prepare();
+        void finish();
+        std::string serialize(Placement const& o) const;
+
+        LevelEditorLayer* m_layer = nullptr;
+        GenerationConfig m_config;
+        std::vector<Placement> m_queue;
+        size_t m_next = 0;
+        geode::Ref<cocos2d::CCArray> m_created;
+        std::array<int, kRoleCount> m_channels {};
+        int m_group = 0;
+        bool m_prepared = false, m_finished = false;
+        JobResult m_result;
+        Progress m_progress;
+        Done m_done;
+    };
+}

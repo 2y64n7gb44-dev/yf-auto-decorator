@@ -1,0 +1,8 @@
+{
+  "features": {
+    "build-level": "player",
+    "auto-music": "player",
+    "beat-sync": "player"
+  },
+  "keys": []
+}

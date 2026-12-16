@@ -1,0 +1,509 @@
+#include "EditorIntegration.hpp"
+#include "BackupManager.hpp"
+#include "PreviewSystem.hpp"
+
+using namespace geode::prelude;
+
+namespace yfad {
+namespace {
+    // Generated objects are members of two neighbouring groups from this list. Nothing else is
+    // stored, so they are still recognised after renaming, copying or re-downloading the level.
+    constexpr int kMarkerFirst = 9961, kMarkerPairs = 18;
+    // The same for the objects of the level builder
+    constexpr int kBuiltGroup = 9959;
+    constexpr int kMaxEditorObjects = 80000;
+
+    /// What one generation changed. Only valid inside the editor session it was made in.
+    struct Session {
+        std::vector<Ref<UndoObject>> actions;
+        std::vector<int> channels;
+        struct SavedColor { int id; ccColor3B color; };
+        std::vector<SavedColor> levelColors;               // before the last generation
+        struct Recolor { ccColor3B original, ours; };
+        std::map<int, Recolor> recolored;                  // before the first one, for Remove
+        bool hasGeneration = false;
+    };
+    Session s_session;
+    GenerationJob* s_job = nullptr;
+
+    bool inGroup(GameObject* object, int id) {
+        if (!object->m_groups) return false;
+        for (int i = 0; i < object->m_groupCount; ++i) if ((*object->m_groups)[i] == id) return true;
+        return false;
+    }
+
+    int markerOf(GameObject* object) {
+        if (object->m_groupCount < 2 || !object->m_isNoTouch) return 0;
+        for (int i = 0; i < kMarkerPairs; ++i) {
+            int g = kMarkerFirst + i * 2;
+            if (inGroup(object, g) && inGroup(object, g + 1)) return g;
+        }
+        return 0;
+    }
+
+    /// Groups and colour channels the level itself uses.
+    struct Usage {
+        std::unordered_set<int> triggerGroups, objectGroups, channels;
+
+        explicit Usage(LevelEditorLayer* layer) {
+            for (auto object : CCArrayExt<GameObject*>(layer->m_objects)) {
+                if (editor::isGenerated(object)) continue;
+                for (int i = 0; object->m_groups && i < object->m_groupCount; ++i) objectGroups.insert((*object->m_groups)[i]);
+                if (object->m_baseColor) channels.insert(object->m_baseColor->m_colorID);
+                if (object->m_detailColor) channels.insert(object->m_detailColor->m_colorID);
+                if (!object->m_isTrigger) continue;
+                channels.insert(object->m_targetColor);
+                if (auto trigger = typeinfo_cast<EffectGameObject*>(object)) {
+                    for (int g : {trigger->m_targetGroupID, trigger->m_centerGroupID, trigger->m_targetModCenterID, trigger->m_rotationTargetID}) {
+                        if (g > 0) triggerGroups.insert(g);
+                    }
+                    channels.insert(trigger->m_targetGroupID);  // pulse triggers store a channel here
+                    channels.insert(trigger->m_copyColorID);
+                }
+            }
+        }
+    };
+
+    ObjKind classify(GameObject* object) {
+        if (object->m_isTrigger) return ObjKind::Trigger;
+        if (object->isSpeedObject()) return ObjKind::Interactive;
+        switch (object->m_objectType) {
+            case GameObjectType::Solid:
+                return object->m_isNoTouch ? ObjKind::Decoration : ObjKind::Solid;
+            case GameObjectType::Slope:
+                return object->m_isNoTouch ? ObjKind::Decoration : ObjKind::Slope;
+            case GameObjectType::Breakable:
+                return ObjKind::Solid;
+            case GameObjectType::Hazard:
+            case GameObjectType::AnimatedHazard:
+                return object->m_isNoTouch ? ObjKind::Decoration : ObjKind::Hazard;
+            case GameObjectType::Decoration:
+                return ObjKind::Decoration;
+            case GameObjectType::Modifier:
+            case GameObjectType::CollisionObject:
+            case GameObjectType::Special:
+            case GameObjectType::EnterEffectObject:
+                return ObjKind::Other;
+            default:
+                return ObjKind::Interactive;
+        }
+    }
+
+    bool startsSection(GameObject* object) {
+        switch (object->m_objectType) {
+            case GameObjectType::ShipPortal: case GameObjectType::CubePortal: case GameObjectType::BallPortal:
+            case GameObjectType::UfoPortal: case GameObjectType::WavePortal: case GameObjectType::RobotPortal:
+            case GameObjectType::SpiderPortal: case GameObjectType::SwingPortal:
+                return true;
+            default:
+                return object->isSpeedObject();
+        }
+    }
+
+    ColorAction* channelAction(LevelEditorLayer* layer, int id) {
+        return layer->m_levelSettings->m_effectManager->getColorAction(id);
+    }
+
+    void setChannel(LevelEditorLayer* layer, int id, ccColor3B color, float opacity, bool blending) {
+        auto action = channelAction(layer, id);
+        if (!action) return;
+        action->m_color = action->m_fromColor = action->m_toColor = color;
+        action->m_currentOpacity = action->m_fromOpacity = action->m_toOpacity = opacity;
+        action->m_blending = blending;
+        action->m_playerColor = -1;
+        action->m_copyID = 0;
+        action->m_duration = 0;
+    }
+
+    ccColor3B toCC(RGB c) { return {c.r, c.g, c.b}; }
+
+    void pushUndo(LevelEditorLayer* layer, CCArray* objects, UndoCommand command) {
+        auto undo = UndoObject::createWithArray(objects, command);
+        layer->addToUndoList(undo, false);
+        s_session.actions.push_back(undo);
+    }
+
+    size_t removeObjects(LevelEditorLayer* layer, std::vector<GameObject*> const& objects) {
+        if (objects.empty()) return 0;
+        layer->m_editorUI->deselectAll();
+        auto array = CCArray::createWithCapacity(objects.size());
+        for (auto object : objects) array->addObject(object);
+        // The game stores the undo step before it deletes, so the objects stay alive.
+        pushUndo(layer, array, UndoCommand::DeleteMulti);
+        for (auto object : CCArrayExt<GameObject*>(array)) layer->removeObject(object, true);
+        return array->count();
+    }
+}
+
+    // -------------------------------------------------------------------- editor
+    bool editor::isGenerated(GameObject* object) {
+        return markerOf(object) && DecorationDatabase::get().contains(object->m_objectID);
+    }
+
+    std::vector<GameObject*> editor::findGenerated(LevelEditorLayer* layer) {
+        std::vector<GameObject*> out;
+        for (auto object : CCArrayExt<GameObject*>(layer->m_objects)) if (isGenerated(object)) out.push_back(object);
+        return out;
+    }
+
+    std::vector<ObjInfo> editor::readLevel(LevelEditorLayer* layer) {
+        Usage usage(layer);
+        std::vector<ObjInfo> out;
+        out.reserve(layer->m_objects->count());
+        for (auto object : CCArrayExt<GameObject*>(layer->m_objects)) {
+            if (isGenerated(object)) continue;
+            ObjInfo o;
+            o.id = object->m_objectID;
+            o.kind = classify(object);
+            o.rot = object->getRotation();
+            o.flipX = object->isFlipX();
+            o.flipY = object->isFlipY();
+            o.hidden = object->m_isHide;
+            o.modePortal = startsSection(object);
+            auto size = object->getContentSize();
+            o.rawW = size.width * std::abs(object->getScaleX());
+            o.rawH = size.height * std::abs(object->getScaleY());
+
+            if (o.kind == ObjKind::Decoration) {
+                float rad = CC_DEGREES_TO_RADIANS(o.rot), cs = std::abs(std::cos(rad)), sn = std::abs(std::sin(rad));
+                auto pos = object->getPosition();
+                o.x = pos.x;
+                o.y = pos.y - kGroundY;
+                o.w = o.rawW * cs + o.rawH * sn;
+                o.h = o.rawW * sn + o.rawH * cs;
+                auto z = object->m_zLayer == ZLayer::Default ? object->m_defaultZLayer : object->m_zLayer;
+                o.foreground = static_cast<int>(z) >= static_cast<int>(ZLayer::T1);
+            } else {
+                auto rect = object->getObjectRect();  // the real hitbox
+                o.x = rect.getMidX();
+                o.y = rect.getMidY() - kGroundY;
+                o.w = rect.size.width;
+                o.h = rect.size.height;
+            }
+
+            o.dynamic = object->m_objectType == GameObjectType::Breakable;
+            for (int i = 0; object->m_groups && i < object->m_groupCount && !o.dynamic; ++i) {
+                o.dynamic = usage.triggerGroups.contains((*object->m_groups)[i]);
+            }
+            out.push_back(o);
+        }
+        return out;
+    }
+
+    editor::RemoveResult editor::removeGenerated(LevelEditorLayer* layer) {
+        // Once removed by hand there is no single generation left to undo.
+        s_session.actions.clear();
+        s_session.hasGeneration = false;
+        auto removed = removeObjects(layer, findGenerated(layer));
+        s_session.actions.clear();
+        s_session.levelColors.clear();
+        for (auto const& [id, c] : s_session.recolored) {
+            auto action = channelAction(layer, id);
+            // Only put the colour back when nobody picked another one in the meantime.
+            if (action && action->m_color == c.ours) setChannel(layer, id, c.original, action->m_currentOpacity, action->m_blending);
+        }
+        if (!s_session.recolored.empty()) layer->updateLevelColors();
+        s_session.recolored.clear();
+        layer->m_editorUI->updateButtons();
+        return {removed};
+    }
+
+    Result<> editor::undoGeneration(LevelEditorLayer* layer) {
+        if (!s_session.hasGeneration || s_session.actions.empty()) {
+            return Err("There is no generation from this editor session to undo.");
+        }
+        auto top = layer->m_undoObjects->count() ? layer->m_undoObjects->lastObject() : nullptr;
+        if (top != s_session.actions.back().data()) {
+            return Err("The level changed after the generation. Use Remove instead, or undo your own changes first.");
+        }
+        layer->m_editorUI->deselectAll();
+        for (size_t i = 0; i < s_session.actions.size(); ++i) layer->undoLastAction();
+        for (auto const& saved : s_session.levelColors) {
+            auto action = channelAction(layer, saved.id);
+            setChannel(layer, saved.id, saved.color, action->m_currentOpacity, action->m_blending);
+            auto it = s_session.recolored.find(saved.id);
+            if (it == s_session.recolored.end()) continue;
+            if (it->second.original == saved.color) s_session.recolored.erase(it);
+            else it->second.ours = saved.color;
+        }
+        if (!s_session.levelColors.empty()) layer->updateLevelColors();
+        s_session.levelColors.clear();
+        s_session.actions.clear();
+        s_session.hasGeneration = false;
+        layer->m_editorUI->updateButtons();
+        return Ok();
+    }
+
+    // -------------------------------------------------------------------- level builder
+    static bool isBuilt(GameObject* object) {
+        return object->m_groupCount >= 2 && inGroup(object, kBuiltGroup) && inGroup(object, kBuiltGroup + 1) && !editor::isGenerated(object);
+    }
+
+    std::vector<GameObject*> editor::findBuilt(LevelEditorLayer* layer) {
+        std::vector<GameObject*> out;
+        for (auto object : CCArrayExt<GameObject*>(layer->m_objects)) if (isBuilt(object)) out.push_back(object);
+        return out;
+    }
+
+    Result<size_t> editor::removeBuilt(LevelEditorLayer* layer) {
+        if (isPlaytesting(layer)) return Err("Stop the playtest first.");
+        if (auto backup = BackupManager::create(layer); backup.isErr()) {
+            return Err("The backup failed, so nothing was changed: " + backup.unwrapErr());
+        }
+        PreviewSystem::clear();
+        removeGenerated(layer);
+        auto removed = removeObjects(layer, findBuilt(layer));
+        s_session.actions.clear();
+        layer->m_editorUI->updateButtons();
+        return Ok(removed);
+    }
+
+    Result<BuildResult> editor::buildLevel(LevelEditorLayer* layer, BuildConfig const& config) {
+        if (GenerationJob::isBusy()) return Err("A generation is already running.");
+        if (isPlaytesting(layer)) return Err("Stop the playtest first.");
+        auto settings = layer->m_levelSettings;
+        if (settings->m_platformerMode) return Err("This does not work in platformer levels.");
+        if (settings->m_startMode != 0 || settings->m_startSpeed != Speed::Normal || settings->m_startMini || settings->m_startDual ||
+            settings->m_isFlipped || settings->m_mirrorMode || settings->m_twoPlayerMode) {
+            return Err("Set the start of the level to a normal cube at normal speed first.");
+        }
+        for (auto object : CCArrayExt<GameObject*>(layer->m_objects)) {
+            if (isBuilt(object) || isGenerated(object)) continue;
+            auto kind = classify(object);
+            if (kind == ObjKind::Solid || kind == ObjKind::Slope || kind == ObjKind::Hazard || kind == ObjKind::Interactive) {
+                return Err("This level already has your own blocks in it. Use a new, empty level.");
+            }
+            if (inGroup(object, kBuiltGroup) || inGroup(object, kBuiltGroup + 1)) {
+                return Err("Groups 9959 and 9960 are in use by this level.");
+            }
+        }
+        Usage usage(layer);
+        if (usage.triggerGroups.contains(kBuiltGroup) || usage.triggerGroups.contains(kBuiltGroup + 1)) {
+            return Err("Groups 9959 and 9960 are in use by this level.");
+        }
+
+        auto level = LevelBuilder::build(config);
+        if (!level.verified) return Err("No playable level came out of this. Please try again.");
+        auto removed = removeBuilt(layer);  // also makes the backup
+        if (removed.isErr()) return Err(removed.unwrapErr());
+
+        std::string data;
+        for (auto const& o : level.objects) {
+            data += fmt::format("1,{},2,{:.2f},3,{:.2f},57,{}.{}{};", o.id, o.x, o.y, kBuiltGroup, kBuiltGroup + 1, (o.flipX ? ",4,1" : std::string()) + (o.flipY ? ",5,1" : ""));
+        }
+        Ref<CCArray> created = layer->createObjectsFromString(data, true, true);
+        if (!created || created->count() != level.objects.size()) {
+            if (created) for (auto object : CCArrayExt<GameObject*>(created)) layer->removeObject(object, true);
+            return Err("The game did not accept all objects, so the level was not built.");
+        }
+        pushUndo(layer, created, UndoCommand::Paste);
+        s_session.actions.clear();  // not a decoration
+        layer->m_editorUI->updateButtons();
+        log::info("Built a level: {:.0f} bpm, {:.1f} ms off the beat, difficulty {}, seed {}, {} objects, {:.0f} s, {} sections", config.beat.bpm(), level.offBeat * 1000, static_cast<int>(config.difficulty), config.seed,
+            level.objects.size(), level.seconds, level.sections);
+        return Ok(std::move(level));
+    }
+
+    bool editor::isPlaytesting(LevelEditorLayer* layer) { return layer->m_playbackMode != PlaybackMode::Not; }
+
+    void editor::resetSession() { s_session = {}; }
+
+    // -------------------------------------------------------------------- job
+    bool GenerationJob::isBusy() { return s_job != nullptr; }
+
+    GenerationJob* GenerationJob::start(LevelEditorLayer* layer, GenerationConfig const& config, Progress progress, Done done) {
+        if (s_job || !layer) return nullptr;
+        auto job = new GenerationJob;
+        if (!job->init(layer, config)) {
+            delete job;
+            return nullptr;
+        }
+        job->autorelease();
+        job->m_progress = std::move(progress);
+        job->m_done = std::move(done);
+        s_job = job;
+        layer->addChild(job);
+        job->scheduleUpdate();
+        return job;
+    }
+
+    bool GenerationJob::init(LevelEditorLayer* layer, GenerationConfig const& config) {
+        if (!CCNode::init()) return false;
+        m_layer = layer;
+        m_config = config;
+        m_created = CCArray::create();
+        this->setID("generation-job"_spr);
+        return true;
+    }
+
+    void GenerationJob::onExit() {
+        // The editor closed half way: nothing was saved, so there is nothing to repair.
+        if (s_job == this) s_job = nullptr;
+        CCNode::onExit();
+    }
+
+    bool GenerationJob::prepare() {
+        PreviewSystem::clear();
+        if (editor::isPlaytesting(m_layer)) {
+            m_result.error = "Stop the playtest first.";
+            return false;
+        }
+
+        auto analysis = LevelAnalyzer::analyze(editor::readLevel(m_layer));
+        if (analysis.empty()) {
+            m_result.error = "This level has no blocks or spikes yet. Use Build Level to make one.";
+            return false;
+        }
+
+        // No backup, no changes.
+        if (auto backup = BackupManager::create(m_layer); backup.isErr()) {
+            m_result.error = "The backup failed, so nothing was changed: " + backup.unwrapErr();
+            return false;
+        }
+
+        auto old = editor::findGenerated(m_layer);
+        int room = kMaxEditorObjects - static_cast<int>(m_layer->m_objects->count() - old.size());
+        m_config.maxObjects = std::clamp(room, 0, m_config.maxObjects);
+        if (m_config.maxObjects == 0) {
+            m_result.error = "The level already reached the object limit.";
+            return false;
+        }
+
+        Usage usage(m_layer);
+        for (int i = 0; i < kMarkerPairs && !m_group; ++i) {
+            int g = kMarkerFirst + i * 2;
+            auto taken = [&](int id) { return usage.triggerGroups.contains(id) || usage.objectGroups.contains(id); };
+            if (!taken(g) && !taken(g + 1)) m_group = g;
+        }
+        if (!m_group) {
+            m_result.error = "Groups 9961-9996 are all in use by this level.";
+            return false;
+        }
+
+        // Channels of an older generation are reused, so repeated generating does not fill the level up.
+        std::vector<int> candidates = s_session.channels;
+        for (auto object : old) {
+            for (auto color : {object->m_baseColor, object->m_detailColor}) if (color) candidates.push_back(color->m_colorID);
+        }
+        std::unordered_set<int> reusable;
+        for (int id : candidates) if (id > 0 && id < 1000 && !usage.channels.contains(id)) reusable.insert(id);
+        // A channel the level gave a colour counts as taken, even when no object uses it yet.
+        auto const& actions = m_layer->m_levelSettings->m_effectManager->m_colorActionVector;
+        auto defined = [&](int id) { return id < static_cast<int>(actions.size()) && actions[id] != nullptr; };
+        size_t found = 0;
+        for (int pass = 0; pass < 2 && found < m_channels.size(); ++pass) {
+            for (int id = 999; id > 0 && found < m_channels.size(); --id) {
+                bool usable = pass == 0 ? reusable.contains(id)
+                    : !reusable.contains(id) && !usage.channels.contains(id) && !defined(id);
+                if (usable) m_channels[found++] = id;
+            }
+        }
+        if (found < m_channels.size()) {
+            m_result.error = "There are not enough free colour channels.";
+            return false;
+        }
+
+        auto generated = DecorationGenerator::generate(analysis, m_config);
+        m_queue = std::move(generated.objects);
+        m_result.dropped = generated.dropped;
+
+        // From here on the level changes.
+        s_session.actions.clear();
+        s_session.levelColors.clear();
+        s_session.hasGeneration = false;
+        s_session.channels.assign(m_channels.begin(), m_channels.end());
+        m_result.replaced = removeObjects(m_layer, old);
+
+        for (int i = 0; i < kRoleCount; ++i) {
+            auto look = roleLook(m_config.palette, static_cast<Role>(i));
+            setChannel(m_layer, m_channels[i], toCC(look.color), look.opacity, look.blending);
+        }
+        if (m_config.levelColors) {
+            auto recolor = [&](int id, RGB color) {
+                auto action = channelAction(m_layer, id);
+                if (!action) return;
+                s_session.levelColors.push_back({id, action->m_color});
+                auto [it, first] = s_session.recolored.try_emplace(id, Session::Recolor {action->m_color, toCC(color)});
+                if (!first && it->second.ours != action->m_color) it->second.original = action->m_color;
+                it->second.ours = toCC(color);
+                setChannel(m_layer, id, toCC(color), action->m_currentOpacity, action->m_blending);
+            };
+            recolor(1000, m_config.palette.sky);
+            recolor(1001, m_config.palette.ground);
+            recolor(1009, m_config.palette.ground);
+        }
+        m_layer->updateLevelColors();
+        return true;
+    }
+
+    /// Writes an object in the game's own save format, which the editor also uses for copy and paste.
+    std::string GenerationJob::serialize(Placement const& o) const {
+        auto channel = [&](Role role) { return role == Role::Sky ? 1000 : m_channels[static_cast<size_t>(role)]; };
+        float rot = std::fmod(o.rot, 360.f);
+        auto s = fmt::format("1,{},2,{:.2f},3,{:.2f},21,{},24,{},25,{},57,{}.{},121,1",
+            o.id, o.x, o.y, channel(o.base), static_cast<int>(o.zLayer), o.zOrder, m_group, m_group + 1);
+        if (o.detail != Role::None) s += fmt::format(",22,{}", channel(o.detail));
+        if (std::abs(rot) > 0.01f) s += fmt::format(",6,{:.2f}", rot);
+        if (o.flipX) s += ",4,1";
+        if (o.flipY) s += ",5,1";
+        if (o.sx != 1.f || o.sy != 1.f) s += fmt::format(",128,{:.4f},129,{:.4f}", o.sx, o.sy);
+        if (o.highDetail) s += ",103,1";
+        if (o.zLayer <= ZB3) s += ",64,1,67,1";  // the background does not fade in at the screen edge
+        return s + ";";
+    }
+
+    void GenerationJob::update(float) {
+        if (m_finished) return;
+        if (!m_prepared) {
+            m_prepared = true;
+            if (!this->prepare()) return this->finish();
+            if (m_progress) m_progress(0, m_queue.size());
+            return;
+        }
+
+        auto start = std::chrono::steady_clock::now();
+        while (m_next < m_queue.size() && std::chrono::steady_clock::now() - start < std::chrono::milliseconds(12)) {
+            std::string chunk;
+            size_t end = std::min(m_next + 50, m_queue.size());
+            for (; m_next < end; ++m_next) chunk += this->serialize(m_queue[m_next]);
+            auto objects = m_layer->createObjectsFromString(chunk, true, true);
+            if (!objects) continue;
+            std::vector<Ref<GameObject>> rejected;
+            for (auto object : CCArrayExt<GameObject*>(objects)) {
+                // Last line of defence: only objects that can never touch the player stay.
+                if (object->m_objectType == GameObjectType::Decoration && object->m_isNoTouch && !object->m_isTrigger) {
+                    m_created->addObject(object);
+                } else {
+                    rejected.push_back(object);
+                }
+            }
+            for (auto& object : rejected) m_layer->removeObject(object, true);
+            m_result.rejected += rejected.size();
+        }
+        if (m_progress) m_progress(m_created->count(), m_queue.size());
+        if (m_next >= m_queue.size()) this->finish();
+    }
+
+    void GenerationJob::finish() {
+        m_finished = true;
+        m_result.placed = m_created->count();
+        if (m_result.ok()) {
+            if (m_created->count()) {
+                pushUndo(m_layer, m_created, UndoCommand::Paste);
+                m_layer->updateObjectColors(m_created);
+            }
+            s_session.hasGeneration = !s_session.actions.empty();
+            m_layer->m_editorUI->updateButtons();
+            log::info("Placed {} objects, replaced {}, dropped {}, rejected {}", m_result.placed, m_result.replaced, m_result.dropped, m_result.rejected);
+        } else {
+            log::warn("Generation stopped: {}", m_result.error);
+        }
+
+        Ref<GenerationJob> keep(this);
+        s_job = nullptr;
+        this->unscheduleUpdate();
+        auto done = std::move(m_done);
+        this->removeFromParent();
+        if (done) done(m_result);
+    }
+}

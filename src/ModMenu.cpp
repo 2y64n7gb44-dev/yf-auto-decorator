@@ -1,0 +1,340 @@
+#include "ModMenu.hpp"
+
+using namespace geode::prelude;
+
+namespace yfad {
+namespace {
+    constexpr ccColor3B kGood {130, 255, 130}, kBad {255, 130, 120}, kWait {255, 220, 120};
+
+    ccColor3B rankColor(online::Rank rank) {
+        return std::array<ccColor3B, 3> {{{255, 255, 255}, {110, 220, 255}, {255, 90, 90}}}[static_cast<size_t>(rank)];
+    }
+
+    CCLabelBMFont* text(CCNode* parent, std::string const& value, CCPoint pos, float scale, char const* font = "bigFont.fnt", CCPoint anchor = {0.5f, 0.5f}) {
+        auto label = CCLabelBMFont::create(value.c_str(), font);
+        label->setScale(scale);
+        label->setAnchorPoint(anchor);
+        label->setPosition(pos);
+        parent->addChild(label);
+        return label;
+    }
+
+    void panel(CCNode* parent, CCRect area, GLubyte opacity = 75) {
+        auto bg = NineSlice::create("square02b_001.png");
+        bg->setScale(0.5f);
+        bg->setContentSize(area.size * 2.f);
+        bg->setColor({0, 0, 0});
+        bg->setOpacity(opacity);
+        bg->setPosition({area.getMidX(), area.getMidY()});
+        parent->addChild(bg, -1);
+    }
+
+    CCMenuItemSpriteExtra* button(CCMenu* menu, CCNode* target, char const* label, char const* bg, float width, CCPoint pos, SEL_MenuHandler callback, char const* id, float scale = 0.7f) {
+        auto sprite = ButtonSprite::create(label, static_cast<int>(width / scale), true, "goldFont.fnt", bg, 30.f, 0.7f);
+        sprite->setScale(scale);
+        auto item = CCMenuItemSpriteExtra::create(sprite, target, callback);
+        item->setPosition(pos);
+        item->setID(id);
+        menu->addChild(item);
+        return item;
+    }
+
+    template <class T>
+    T* present(T* popup, bool ready) {
+        if (!ready) {
+            delete popup;
+            return nullptr;
+        }
+        popup->autorelease();
+        popup->show();
+        return popup;
+    }
+}
+
+    // ---------------------------------------------------------------- main menu
+    ModMenu* ModMenu::open() {
+        auto popup = new ModMenu;
+        return present(popup, popup->init());
+    }
+
+    bool ModMenu::init() {
+        if (!Popup::init(360.f, 200.f)) return false;
+        this->setID("mod-menu"_spr);
+        this->setTitle("YF Auto Decorator", "goldFont.fnt", 0.75f, 18.f);
+        panel(m_mainLayer, {16, 84, 328, 80});
+
+        if (auto logo = CCSprite::createWithSpriteFrameName("menu-button.png"_spr)) {
+            logo->setScale(58.f / logo->getContentSize().height);
+            logo->setPosition({54, 124});
+            m_mainLayer->addChild(logo);
+        }
+        text(m_mainLayer, "Version " + Mod::get()->getVersion().toVString(), {94, 146}, 0.42f, "bigFont.fnt", {0, 0.5f});
+        m_rank = text(m_mainLayer, "", {94, 124}, 0.42f, "bigFont.fnt", {0, 0.5f});
+        m_player = text(m_mainLayer, "", {94, 103}, 0.6f, "chatFont.fnt", {0, 0.5f});
+        m_status = text(m_mainLayer, "", {180, 71}, 0.6f, "chatFont.fnt");
+
+        m_row = CCMenu::create();
+        m_row->setPosition({0, 0});
+        m_mainLayer->addChild(m_row);
+        this->refresh();
+
+        this->setStatus("Looking for news...", kWait);
+        online::refresh([self = Ref<ModMenu>(this)](Result<std::string> result) {
+            self->refresh();
+            if (self->m_busy) return;
+            if (result.isErr()) return self->setStatus(result.unwrapErr(), kBad);
+            if (online::restartNeeded()) self->setStatus("The update is ready. Restart the game to use it.", kGood);
+            else if (auto const& update = online::knownUpdate()) self->setStatus("Version " + update->version + " is available.", kGood);
+            else self->setStatus("");
+        });
+        return true;
+    }
+
+    void ModMenu::refresh() {
+        auto rank = online::rank();
+        m_rank->setString(fmt::format("Rank: {}", online::rankName(rank)).c_str());
+        m_rank->setColor(rankColor(rank));
+        auto player = online::playerName();
+        m_player->setString(player.empty() ? "Not signed in to Geometry Dash" : ("Signed in as " + player).c_str());
+
+        m_row->removeAllChildren();
+        bool dev = rank == online::Rank::Dev;
+        float width = dev ? 98.f : 130.f, step = dev ? 110.f : 150.f, x = 180 - step * (dev ? 1 : 0.5f);
+        button(m_row, this, online::restartNeeded() ? "Restart" : "Update", "GJ_button_01.png", width, {x, 38}, menu_selector(ModMenu::onUpdate), "update");
+        button(m_row, this, "Insert Key", "GJ_button_02.png", width, {x + step, 38}, menu_selector(ModMenu::onKey), "insert-key");
+        if (dev) button(m_row, this, "Dev Menu", "GJ_button_06.png", width, {x + step * 2, 38}, menu_selector(ModMenu::onDev), "dev-menu");
+    }
+
+    void ModMenu::setStatus(std::string const& value, ccColor3B color) {
+        m_status->setString(value.c_str());
+        m_status->setColor(color);
+        m_status->limitLabelWidth(330, 0.6f, 0.1f);
+    }
+
+    void ModMenu::onUpdate(CCObject*) {
+        if (m_busy) return;
+        if (online::restartNeeded()) return game::restart(true);
+        m_busy = true;
+        this->setStatus("Looking for a newer version...", kWait);
+        online::checkUpdate([self = Ref<ModMenu>(this)](Result<std::optional<online::Update>> result) {
+            self->m_busy = false;
+            if (result.isErr()) return self->setStatus(result.unwrapErr(), kBad);
+            auto update = result.unwrap();
+            if (!update) return self->setStatus("You have the newest version.", kGood);
+            self->m_busy = true;
+            self->setStatus("Downloading " + update->version + "...", kWait);
+            online::install(*update, [self](Result<std::string> done) {
+                self->m_busy = false;
+                if (done.isErr()) return self->setStatus(done.unwrapErr(), kBad);
+                self->refresh();
+                self->setStatus(done.unwrap(), kGood);
+                createQuickPopup("Update", done.unwrap(), "Later", "Restart", [](auto, bool now) { if (now) game::restart(true); });
+            });
+        });
+    }
+
+    void ModMenu::onKey(CCObject*) { if (!m_busy) KeyPopup::open(this); }
+    void ModMenu::onDev(CCObject*) { if (!m_busy) DevMenu::open(); }
+
+    // ---------------------------------------------------------------- key
+    KeyPopup* KeyPopup::open(ModMenu* menu) {
+        auto popup = new KeyPopup;
+        return present(popup, popup->init(menu));
+    }
+
+    bool KeyPopup::init(ModMenu* menu) {
+        if (!Popup::init(320.f, 150.f)) return false;
+        m_menu = menu;
+        this->setID("key-popup"_spr);
+        this->setTitle("Insert Key", "goldFont.fnt", 0.7f, 16.f);
+        m_input = TextInput::create(280.f, "Type your key here", "chatFont.fnt");
+        m_input->setFilter("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-");
+        m_input->setMaxCharCount(40);
+        m_input->setPosition({160, 94});
+        m_input->setID("key-input");
+        m_mainLayer->addChild(m_input);
+        m_status = text(m_mainLayer, "Without a key your rank is Player.", {160, 64}, 0.55f, "chatFont.fnt");
+        bool has = online::rank() != online::Rank::Player;
+        button(m_buttonMenu, this, "Use Key", "GJ_button_01.png", 100, {has ? 100.f : 160.f, 32}, menu_selector(KeyPopup::onUse), "use-key");
+        if (has) button(m_buttonMenu, this, "Remove Key", "GJ_button_06.png", 100, {220, 32}, menu_selector(KeyPopup::onForget), "remove-key");
+        return true;
+    }
+
+    void KeyPopup::onUse(CCObject*) {
+        if (m_busy) return;
+        m_busy = true;
+        auto say = [this](std::string const& value, ccColor3B color) {
+            m_status->setString(value.c_str());
+            m_status->setColor(color);
+            m_status->limitLabelWidth(290, 0.55f, 0.1f);
+        };
+        say("Checking the key...", kWait);
+        online::useKey(m_input->getString(), [self = Ref<KeyPopup>(this), say](Result<std::string> result) {
+            self->m_busy = false;
+            if (result.isErr()) return say(result.unwrapErr(), kBad);
+            self->m_menu->refresh();
+            self->m_menu->setStatus(result.unwrap(), kGood);
+            self->onClose(nullptr);
+        });
+    }
+
+    void KeyPopup::onForget(CCObject*) {
+        if (m_busy) return;
+        createQuickPopup("Remove Key", "Your rank becomes <cy>Player</c> again. You can type the same key again later.", "Cancel", "Remove",
+            [self = Ref<KeyPopup>(this)](auto, bool yes) {
+                if (!yes) return;
+                online::forgetKey();
+                self->m_menu->refresh();
+                self->m_menu->setStatus("Your rank is now Player.");
+                self->onClose(nullptr);
+            });
+    }
+
+    // ---------------------------------------------------------------- dev menu
+    static constexpr int kRows = 5;
+
+    DevMenu* DevMenu::open() {
+        if (online::rank() != online::Rank::Dev) return nullptr;
+        auto popup = new DevMenu;
+        return present(popup, popup->init());
+    }
+
+    bool DevMenu::init() {
+        if (!Popup::init(420.f, 270.f)) return false;
+        this->setID("dev-menu"_spr);
+        this->setTitle("Dev Menu", "goldFont.fnt", 0.7f, 16.f);
+        panel(m_mainLayer, {16, 72, 388, 146});
+        m_tabs = CCMenu::create();
+        m_tabs->setPosition({0, 0});
+        m_mainLayer->addChild(m_tabs);
+        m_list = CCNode::create();
+        m_mainLayer->addChild(m_list);
+        m_listMenu = CCMenu::create();
+        m_listMenu->setPosition({0, 0});
+        m_mainLayer->addChild(m_listMenu);
+
+        m_player = TextInput::create(150.f, "Player name", "chatFont.fnt");
+        m_player->setFilter("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ");
+        m_player->setMaxCharCount(15);
+        m_player->setPosition({95, 48});
+        m_player->setID("player-input");
+        m_mainLayer->addChild(m_player);
+        m_makeMenu = CCMenu::create();
+        m_makeMenu->setPosition({0, 0});
+        m_mainLayer->addChild(m_makeMenu);
+        button(m_makeMenu, this, "New Beta Key", "GJ_button_01.png", 104, {232, 48}, menu_selector(DevMenu::onMakeKey), "new-beta-key", 0.6f)->setTag(1);
+        button(m_makeMenu, this, "New Dev Key", "GJ_button_06.png", 104, {348, 48}, menu_selector(DevMenu::onMakeKey), "new-dev-key", 0.6f)->setTag(2);
+        m_status = text(m_mainLayer, "", {210, 18}, 0.6f, "chatFont.fnt");
+        this->rebuild();
+        this->setStatus("Changes reach all players within about 5 minutes, when they start the game.");
+        return true;
+    }
+
+    void DevMenu::rebuild() {
+        m_tabs->removeAllChildren();
+        m_list->removeAllChildren();
+        m_listMenu->removeAllChildren();
+        for (int i = 0; i < 2; ++i) {
+            button(m_tabs, this, i ? "Keys" : "Features", i == m_tab ? "GJ_button_01.png" : "GJ_button_04.png", 100, {155.f + i * 110, 232}, menu_selector(DevMenu::onTab), i ? "tab-keys" : "tab-features", 0.6f)->setTag(i);
+        }
+        m_player->setVisible(m_tab == 1);
+        m_makeMenu->setVisible(m_tab == 1);
+
+        auto const& keys = online::keys();
+        auto features = online::features();
+        int count = static_cast<int>(m_tab ? keys.size() : features.size()), pages = std::max(1, (count + kRows - 1) / kRows);
+        m_page = std::clamp(m_page, 0, pages - 1);
+        for (int row = 0; row < kRows && m_page * kRows + row < count; ++row) {
+            int i = m_page * kRows + row;
+            float y = 202.f - row * 28;
+            if (m_tab == 0) {
+                auto rank = online::needed(static_cast<online::Feature>(i));
+                text(m_list, features[i].name, {28, y}, 0.4f, "bigFont.fnt", {0, 0.5f})->limitLabelWidth(190, 0.4f, 0.1f);
+                char const* names[] {"Everybody", "Beta + Dev", "Only Dev"};
+                char const* colors[] {"GJ_button_01.png", "GJ_button_02.png", "GJ_button_06.png"};
+                int r = static_cast<int>(rank);
+                button(m_listMenu, this, names[r], colors[r], 120, {328, y}, menu_selector(DevMenu::onFeature), fmt::format("feature-{}", features[i].id).c_str(), 0.6f)->setTag(i);
+            } else {
+                auto const& key = keys[i];
+                auto label = online::keyLabel(key.id);
+                text(m_list, online::rankName(key.rank), {28, y}, 0.34f, "bigFont.fnt", {0, 0.5f})->setColor(rankColor(key.rank));
+                auto about = label.empty() ? "key " + key.id : label;
+                if (key.rank == online::Rank::Dev) about = key.owner.empty() ? "not used yet" : "used";
+                text(m_list, about, {165, y}, 0.6f, "chatFont.fnt", {0, 0.5f})->limitLabelWidth(110, 0.6f, 0.1f);
+                button(m_listMenu, this, key.enabled ? "On" : "Off", key.enabled ? "GJ_button_01.png" : "GJ_button_06.png", 70, {345, y}, menu_selector(DevMenu::onToggleKey), fmt::format("key-{}", i).c_str(), 0.6f)->setTag(i);
+            }
+        }
+        if (!count) text(m_list, "There are no keys yet.", {210, 145}, 0.7f, "chatFont.fnt");
+        if (pages > 1) for (int dir : {-1, 1}) {
+            auto arrow = CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png");
+            arrow->setScale(0.5f);
+            arrow->setFlipX(dir > 0);
+            auto item = CCMenuItemSpriteExtra::create(arrow, this, menu_selector(DevMenu::onPage));
+            item->setTag(dir);
+            item->setPosition({dir < 0 ? 30.f : 390.f, 232});
+            m_listMenu->addChild(item);
+        }
+    }
+
+    void DevMenu::setStatus(std::string const& value, ccColor3B color) {
+        m_status->setString(value.c_str());
+        m_status->setColor(color);
+        m_status->limitLabelWidth(390, 0.6f, 0.1f);
+    }
+
+    bool DevMenu::start(std::string const& value) {
+        if (m_busy) return false;
+        m_busy = true;
+        this->setStatus(value, kWait);
+        return true;
+    }
+
+    void DevMenu::finished(Result<std::string> result) {
+        m_busy = false;
+        this->rebuild();
+        if (result.isErr()) this->setStatus(result.unwrapErr(), kBad);
+        else this->setStatus(result.unwrap(), kGood);
+    }
+
+    void DevMenu::onTab(CCObject* sender) {
+        if (m_busy) return;
+        m_tab = sender->getTag();
+        m_page = 0;
+        this->rebuild();
+        this->setStatus(m_tab ? "A beta key only works for the player it is made for." : "Click a feature to choose who can use it.");
+    }
+
+    void DevMenu::onPage(CCObject* sender) {
+        m_page += sender->getTag();
+        this->rebuild();
+    }
+
+    void DevMenu::onFeature(CCObject* sender) {
+        auto feature = static_cast<online::Feature>(sender->getTag());
+        // Dev, beta, everybody and back to dev
+        auto rank = static_cast<online::Rank>((static_cast<int>(online::needed(feature)) + 2) % 3);
+        if (!this->start("Saving...")) return;
+        online::setFeature(feature, rank, [self = Ref<DevMenu>(this)](auto result) { self->finished(std::move(result)); });
+    }
+
+    void DevMenu::onToggleKey(CCObject* sender) {
+        auto i = static_cast<size_t>(sender->getTag());
+        if (i >= online::keys().size() || !this->start("Saving...")) return;
+        auto key = online::keys()[i];
+        online::setKeyEnabled(key.id, !key.enabled, [self = Ref<DevMenu>(this)](auto result) { self->finished(std::move(result)); });
+    }
+
+    void DevMenu::onMakeKey(CCObject* sender) {
+        if (!this->start("Making a key...")) return;
+        auto rank = static_cast<online::Rank>(sender->getTag());
+        online::makeKey(rank, m_player->getString(), [self = Ref<DevMenu>(this), rank, player = m_player->getString()](Result<std::string> result) {
+            if (result.isErr()) return self->finished(std::move(result));
+            auto key = result.unwrap();
+            self->m_page = 1 << 20;  // the new key is on the last page
+            clipboard::write(key);
+            self->finished(Ok("The key is copied."));
+            createQuickPopup("New Key", fmt::format("<cg>{}</c>\n\nRank: {}{}\nIt is copied. Keep it now: it <cr>cannot be shown again</c>.", key, online::rankName(rank),
+                rank == online::Rank::Beta ? "\nOnly for: " + player : "\nOnly for the first computer that uses it"), "OK", nullptr, 340.f, nullptr);
+        });
+    }
+}

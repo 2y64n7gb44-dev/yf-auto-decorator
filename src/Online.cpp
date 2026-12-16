@@ -1,0 +1,401 @@
+#include "Online.hpp"
+#include <Geode/utils/base64.hpp>
+#include <Geode/utils/crypto.hpp>
+#include <Geode/utils/file.hpp>
+#include <Geode/utils/random.hpp>
+#include <Geode/utils/web.hpp>
+#include <thread>
+#include <Windows.h>
+
+using namespace geode::prelude;
+
+namespace yfad::online {
+namespace {
+    constexpr auto kRepo = "ikbenyfer/yf-auto-decorator";
+    constexpr auto kConfigPath = "online/config.json";
+    constexpr auto kPackage = "yf.auto-decorator.geode";
+
+    constexpr std::array<FeatureInfo, static_cast<size_t>(Feature::Count)> kFeatures {{
+        {"build-level", "Build Level", Rank::Player},
+        {"auto-music", "Auto Music", Rank::Player},
+        {"beat-sync", "Clicks on the beat", Rank::Player},
+    }};
+
+    struct State {
+        matjson::Value config = matjson::Value::object();
+        std::vector<Key> keys;
+        Rank rank = Rank::Player;
+        std::optional<Update> update;
+        bool restart = false, loaded = false;
+    };
+
+    std::optional<Rank> rankFrom(std::string_view id) {
+        for (auto r : {Rank::Player, Rank::Beta, Rank::Dev}) if (id == rankId(r)) return r;
+        return std::nullopt;
+    }
+
+    std::string lower(std::string text) {
+        for (auto& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return text;
+    }
+    /// Upper case, without spaces around it
+    std::string clean(std::string text) {
+        std::erase_if(text, [](unsigned char c) { return std::isspace(c); });
+        for (auto& c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        return text;
+    }
+    std::string hashOf(std::string const& key, std::string const& extra) {
+        return sha256(std::string_view("yf-auto-decorator:" + key + ":" + extra)).toString();
+    }
+
+    std::string computer() {
+        wchar_t id[128] {};
+        DWORD size = sizeof(id);
+        RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Cryptography", L"MachineGuid", RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, nullptr, id, &size);
+        std::string out;
+        for (auto c : std::wstring_view(id)) out += static_cast<char>(c);
+        return out;
+    }
+
+    std::vector<Key> readKeys(matjson::Value const& config) {
+        std::vector<Key> out;
+        auto list = config.get("keys");
+        if (list.isErr() || !list.unwrap().isArray()) return out;
+        for (auto const& v : list.unwrap()) {
+            Key k;
+            k.id = v["id"].asString().unwrapOr("");
+            k.hash = v["hash"].asString().unwrapOr("");
+            k.owner = v["owner"].asString().unwrapOr("");
+            k.enabled = v["enabled"].asBool().unwrapOr(false);
+            auto rank = rankFrom(v["rank"].asString().unwrapOr(""));
+            if (k.id.empty() || k.hash.empty() || !rank || *rank == Rank::Player) continue;
+            k.rank = *rank;
+            out.push_back(std::move(k));
+        }
+        return out;
+    }
+
+    /// Whether this key belongs to this player or computer
+    bool fits(Key const& k, std::string const& key) {
+        if (k.rank == Rank::Dev) return k.hash == hashOf(key, "dev") && k.owner == hashOf(key, computer());
+        auto player = playerName();
+        return !player.empty() && k.hash == hashOf(key, lower(player));
+    }
+
+    State& state() {
+        static State s = [] {
+            State s;
+            // The last known answer, for playing without internet
+            s.config = Mod::get()->getSavedValue<matjson::Value>("online-config", matjson::Value::object());
+            s.keys = readKeys(s.config);
+            return s;
+        }();
+        return s;
+    }
+
+    void updateRank() {
+        auto& s = state();
+        auto key = Mod::get()->getSavedValue<std::string>("key", "");
+        s.rank = Rank::Player;
+        if (key.empty()) return;
+        for (auto const& k : s.keys) if (k.enabled && fits(k, key)) s.rank = std::max(s.rank, k.rank);
+    }
+
+    bool accept(matjson::Value config) {
+        if (!config.isObject() || !config["features"].isObject() || !config["keys"].isArray()) return false;
+        auto& s = state();
+        s.config = std::move(config);
+        s.keys = readKeys(s.config);
+        Mod::get()->setSavedValue("online-config", s.config);
+        updateRank();
+        return true;
+    }
+
+    // ---------------------------------------------------------------- GitHub CLI
+    /// Runs `gh` without a window. Never with text from a player on the command line.
+    Result<std::string> runGitHub(std::wstring arguments, std::string const& input) {
+        wchar_t path[MAX_PATH] {};
+        if (!SearchPathW(nullptr, L"gh.exe", nullptr, MAX_PATH, path, nullptr)) {
+            ExpandEnvironmentStringsW(L"%ProgramFiles%\\GitHub CLI\\gh.exe", path, MAX_PATH);
+            if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return Err("GitHub CLI is not installed on this computer.");
+        }
+        SECURITY_ATTRIBUTES inherit {sizeof(inherit), nullptr, TRUE};
+        HANDLE inRead, inWrite, outRead, outWrite;
+        if (!CreatePipe(&inRead, &inWrite, &inherit, 1 << 20)) return Err("Cannot start GitHub CLI.");
+        if (!CreatePipe(&outRead, &outWrite, &inherit, 0)) return CloseHandle(inRead), CloseHandle(inWrite), Err("Cannot start GitHub CLI.");
+        SetHandleInformation(inWrite, HANDLE_FLAG_INHERIT, 0);
+        SetHandleInformation(outRead, HANDLE_FLAG_INHERIT, 0);
+        STARTUPINFOW info {};
+        info.cb = sizeof(info);
+        info.dwFlags = STARTF_USESTDHANDLES;
+        info.hStdInput = inRead;
+        info.hStdOutput = info.hStdError = outWrite;
+        PROCESS_INFORMATION process {};
+        std::wstring line = L"\"" + std::wstring(path) + L"\" " + arguments;
+        bool started = CreateProcessW(path, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &info, &process);
+        CloseHandle(inRead);
+        CloseHandle(outWrite);
+        std::string out;
+        DWORD code = 1, count = 0;
+        if (started) {
+            WriteFile(inWrite, input.data(), static_cast<DWORD>(input.size()), &count, nullptr);
+            CloseHandle(inWrite);
+            char buffer[4096];
+            while (ReadFile(outRead, buffer, sizeof(buffer), &count, nullptr) && count) out.append(buffer, count);
+            WaitForSingleObject(process.hProcess, 30000);
+            GetExitCodeProcess(process.hProcess, &code);
+            CloseHandle(process.hProcess);
+            CloseHandle(process.hThread);
+        } else {
+            CloseHandle(inWrite);
+        }
+        CloseHandle(outRead);
+        if (code != 0) {
+            log::warn("GitHub CLI: {}", out.substr(0, 400));
+            return Err("GitHub refused this. Only the owner of the mod can do it, on a computer where GitHub CLI is signed in.");
+        }
+        return Ok(std::move(out));
+    }
+
+    struct Remote { matjson::Value config; std::string sha; };
+    Result<Remote> readRemote() {
+        auto path = fmt::format("api repos/{}/contents/{}", kRepo, kConfigPath);
+        GEODE_UNWRAP_INTO(auto text, runGitHub(std::wstring(path.begin(), path.end()), ""));
+        auto answer = matjson::parse(text);
+        if (answer.isErr()) return Err("GitHub gave an unexpected answer.");
+        auto file = answer.unwrap();
+        auto content = file["content"].asString().unwrapOr("");
+        std::erase_if(content, [](char c) { return c == '\n' || c == '\r'; });
+        auto bytes = utils::base64::decodeString(content, utils::base64::Base64Variant::Normal);
+        if (bytes.isErr()) return Err("GitHub gave an unexpected answer.");
+        auto config = matjson::parse(bytes.unwrap());
+        if (config.isErr()) return Err("The online settings are damaged.");
+        return Ok(Remote {config.unwrap(), file["sha"].asString().unwrapOr("")});
+    }
+
+    /// Changes the online settings. The change is made to the newest version, and GitHub refuses it when
+    /// somebody else was first.
+    using Change = std::function<Result<std::string>(matjson::Value&)>;
+    void edit(std::string reason, Change change, Done done) {
+        std::thread([reason = std::move(reason), change = std::move(change), done = std::move(done)]() mutable {
+            auto work = [&]() -> Result<std::pair<std::string, matjson::Value>> {
+                GEODE_UNWRAP_INTO(auto remote, readRemote());
+                GEODE_UNWRAP_INTO(auto message, change(remote.config));
+                auto text = remote.config.dump(2) + "\n";
+                auto body = matjson::makeObject({
+                    {"message", reason}, {"sha", remote.sha},
+                    {"content", utils::base64::encode(text, utils::base64::Base64Variant::Normal)}
+                });
+                auto path = fmt::format("api -X PUT repos/{}/contents/{} --input -", kRepo, kConfigPath);
+                GEODE_UNWRAP(runGitHub(std::wstring(path.begin(), path.end()), body.dump(0)));
+                return Ok(std::pair {std::move(message), std::move(remote.config)});
+            };
+            auto result = work();
+            queueInMainThread([result = std::move(result), done = std::move(done)]() mutable {
+                if (result.isErr()) return done(Err(result.unwrapErr()));
+                auto [message, config] = std::move(result).unwrap();
+                accept(std::move(config));
+                done(Ok(std::move(message)));
+            });
+        }).detach();
+    }
+
+    std::string randomKey(Rank rank) {
+        constexpr std::string_view letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";  // 32, without look-alikes
+        std::string out = rank == Rank::Dev ? "DEV" : "BETA";
+        uint64_t bits = 0;
+        for (int i = 0; i < 20; ++i) {
+            if (i % 10 == 0) bits = utils::random::secureU64();
+            if (i % 5 == 0) out += '-';
+            out += letters[bits % 32];
+            bits /= 32;
+        }
+        return out;
+    }
+
+    web::WebRequest request() {
+        web::WebRequest r;
+        r.userAgent("yf-auto-decorator");
+        r.timeout(asp::Duration::fromSecs(60));
+        return r;
+    }
+}
+
+    char const* rankName(Rank rank) { return std::array {"Player", "Beta Playtester", "Dev"}[static_cast<size_t>(rank)]; }
+    char const* rankId(Rank rank) { return std::array {"player", "beta", "dev"}[static_cast<size_t>(rank)]; }
+
+    // ---------------------------------------------------------------- features
+    std::span<FeatureInfo const> features() { return kFeatures; }
+
+    Rank needed(Feature feature) {
+        auto const& info = kFeatures[static_cast<size_t>(feature)];
+        auto const& config = state().config;
+        if (config.isObject() && config["features"].isObject()) {
+            if (auto rank = rankFrom(config["features"][info.id].asString().unwrapOr(""))) return *rank;
+        }
+        return info.start.value_or(Rank::Beta);
+    }
+    bool allowed(Feature feature) { return rank() >= needed(feature); }
+
+    // ---------------------------------------------------------------- keys
+    std::vector<Key> const& keys() { return state().keys; }
+
+    Rank rank() {
+        // The account is known a little later than the mod is loaded.
+        updateRank();
+        return state().rank;
+    }
+
+    std::string playerName() {
+        auto account = GJAccountManager::sharedState();
+        return account && account->m_accountID > 0 ? std::string(account->m_username) : "";
+    }
+
+    void refresh(Done done) {
+        // The number keeps caches on the way from answering with an old version.
+        auto url = fmt::format("https://raw.githubusercontent.com/{}/main/{}?t={}", kRepo, kConfigPath, std::time(nullptr) / 60);
+        async::spawn(request().get(url), [done = std::move(done)](web::WebResponse response) mutable {
+            if (!response.ok()) return done(Err("No connection with GitHub."));
+            auto json = response.json();
+            if (json.isErr() || !accept(json.unwrap())) return done(Err("The online settings are damaged."));
+            done(Ok("Up to date."));
+        });
+    }
+
+    void useKey(std::string text, Done done) {
+        auto key = clean(std::move(text));
+        if (key.size() < 8) return done(Err("This is not a key."));
+        refresh([key, done = std::move(done)](Result<std::string> result) mutable {
+            if (result.isErr()) return done(Err(result.unwrapErr()));
+            auto finish = [key](Key const& k) {
+                Mod::get()->setSavedValue("key", key);
+                updateRank();
+                return fmt::format("Your rank is now {}.", rankName(k.rank));
+            };
+            for (auto const& k : keys()) {
+                if (k.rank == Rank::Dev && k.hash == hashOf(key, "dev")) {
+                    if (!k.enabled) return done(Err("This key is switched off."));
+                    if (fits(k, key)) return done(Ok(finish(k)));
+                    if (!k.owner.empty()) return done(Err("This key has already been used."));
+                    // The first computer claims the key.
+                    auto claim = [id = k.id, owner = hashOf(key, computer())](matjson::Value& config) -> Result<std::string> {
+                        for (auto& v : config["keys"]) {
+                            if (v["id"].asString().unwrapOr("") != id) continue;
+                            if (!v["owner"].asString().unwrapOr("").empty()) return Err("This key has already been used.");
+                            v["owner"] = owner;
+                            return Ok("");
+                        }
+                        return Err("This key does not exist.");
+                    };
+                    return edit("Use a key", claim, [finish, k, done = std::move(done)](Result<std::string> r) mutable {
+                        if (r.isErr()) return done(Err(r.unwrapErr()));
+                        done(Ok(finish(k)));
+                    });
+                }
+                if (k.rank != Rank::Dev && fits(k, key)) {
+                    if (!k.enabled) return done(Err("This key is switched off."));
+                    return done(Ok(finish(k)));
+                }
+            }
+            if (key.starts_with("BETA") && playerName().empty()) return done(Err("Sign in to your Geometry Dash account first."));
+            done(Err("This key does not exist, or it was made for another player."));
+        });
+    }
+
+    void forgetKey() {
+        Mod::get()->setSavedValue("key", std::string());
+        updateRank();
+    }
+
+    // ---------------------------------------------------------------- dev menu
+    void makeKey(Rank rank, std::string player, Done done) {
+        player.erase(0, player.find_first_not_of(' '));
+        player.erase(player.find_last_not_of(' ') + 1);
+        if (rank == Rank::Player) return done(Err("Players do not need a key."));
+        if (rank == Rank::Beta && player.empty()) return done(Err("Type the Geometry Dash name of the player first."));
+        auto key = randomKey(rank);
+        auto id = fmt::format("{:08x}", static_cast<uint32_t>(utils::random::secureU64()));
+        auto hash = hashOf(key, rank == Rank::Dev ? "dev" : lower(player));
+        edit("Add a key", [=](matjson::Value& config) -> Result<std::string> {
+            config["keys"].push(matjson::makeObject({{"id", id}, {"rank", rankId(rank)}, {"hash", hash}, {"owner", ""}, {"enabled", true}}));
+            return Ok(key);
+        }, [id, label = rank == Rank::Dev ? "dev" : player, done = std::move(done)](Result<std::string> result) mutable {
+            if (result.isOk()) {
+                auto labels = Mod::get()->getSavedValue<matjson::Value>("key-labels", matjson::Value::object());
+                labels[id] = label;
+                Mod::get()->setSavedValue("key-labels", labels);
+            }
+            done(std::move(result));
+        });
+    }
+
+    void setKeyEnabled(std::string id, bool enabled, Done done) {
+        edit(enabled ? "Switch a key on" : "Switch a key off", [=](matjson::Value& config) -> Result<std::string> {
+            for (auto& v : config["keys"]) {
+                if (v["id"].asString().unwrapOr("") != id) continue;
+                v["enabled"] = enabled;
+                return Ok(enabled ? "The key works again." : "The key is switched off.");
+            }
+            return Err("This key does not exist.");
+        }, std::move(done));
+    }
+
+    void setFeature(Feature feature, Rank rank, Done done) {
+        auto info = kFeatures[static_cast<size_t>(feature)];
+        edit(fmt::format("Feature {} for {}", info.id, rankId(rank)), [=](matjson::Value& config) -> Result<std::string> {
+            config["features"][info.id] = rankId(rank);
+            return Ok(fmt::format("{}: {}.", info.name, rank == Rank::Player ? "everybody" : rank == Rank::Beta ? "beta playtesters and devs" : "only devs"));
+        }, std::move(done));
+    }
+
+    std::string keyLabel(std::string const& id) {
+        auto labels = Mod::get()->getSavedValue<matjson::Value>("key-labels", matjson::Value::object());
+        return labels.isObject() ? labels[id].asString().unwrapOr("") : "";
+    }
+
+    // ---------------------------------------------------------------- updates
+    std::optional<Update> const& knownUpdate() { return state().update; }
+    bool restartNeeded() { return state().restart; }
+
+    void checkUpdate(geode::Function<void(Result<std::optional<Update>>)> done) {
+        auto url = fmt::format("https://api.github.com/repos/{}/releases/latest", kRepo);
+        async::spawn(request().get(url), [done = std::move(done)](web::WebResponse response) mutable {
+            if (!response.ok()) return done(Err(response.code() == 403 ? "GitHub is busy. Try again in an hour." : "No connection with GitHub."));
+            auto json = response.json();
+            if (json.isErr()) return done(Err("GitHub gave an unexpected answer."));
+            auto release = json.unwrap();
+            auto version = VersionInfo::parse(release["tag_name"].asString().unwrapOr(""));
+            if (version.isErr()) return done(Err("GitHub gave an unexpected answer."));
+            state().update.reset();
+            if (version.unwrap() <= Mod::get()->getVersion()) return done(Ok(std::nullopt));
+            if (release["assets"].isArray()) for (auto const& asset : release["assets"]) {
+                if (asset["name"].asString().unwrapOr("") != kPackage) continue;
+                auto digest = asset["digest"].asString().unwrapOr("");
+                auto link = asset["browser_download_url"].asString().unwrapOr("");
+                if (!digest.starts_with("sha256:") || !link.starts_with(fmt::format("https://github.com/{}/", kRepo))) break;
+                state().update = Update {version.unwrap().toVString(), link, digest.substr(7)};
+                return done(Ok(state().update));
+            }
+            done(Err("The new version is not ready to download yet."));
+        });
+    }
+
+    void install(Update const& update, Done done) {
+        async::spawn(request().get(update.url), [update, done = std::move(done)](web::WebResponse response) mutable {
+            if (!response.ok()) return done(Err("The download failed. Try again."));
+            auto const& data = response.data();
+            if (sha256(std::span<uint8_t const>(data.data(), data.size())).toString() != update.sha256) {
+                return done(Err("The download is damaged, so nothing was changed. Try again."));
+            }
+            auto written = file::writeBinarySafe(Mod::get()->getPackagePath(), data);
+            if (written.isErr()) {
+                log::error("Update: {}", written.unwrapErr());
+                return done(Err("The file of the mod could not be replaced."));
+            }
+            state().restart = true;
+            state().update.reset();
+            log::info("Update {} is in place", update.version);
+            done(Ok(fmt::format("{} is installed. Restart the game to use it.", update.version)));
+        });
+    }
+}
