@@ -1,51 +1,51 @@
 # Changelog
 
-## v2.0.5 (beta)
-- **Twee nieuwe thema's**, ideeën uit de Discord (eerst voor beta): **Slaughter**, helemaal rood met zwarte blokken, zagen, haken en krassen, en **Tidal Wave**, een zonnig strand met palmen en reusachtige golven.
+## v2.0.5
+- **Twee nieuwe thema's**, ideeën uit de Discord: **Slaughter**, helemaal rood met zwarte blokken, zagen, haken en krassen, en **Tidal Wave**, een zonnig strand met palmen en reusachtige golven.
 - Allebei hebben ze een eigen baas: **The Slaughterer** en de **Tidal Shark**.
 
-## v2.0.4 (beta)
+## v2.0.4
 - **Bug opgelost**: de Deco Blocks stonden niet bij de objecten in de editor als GitHub niet te bereiken was, bijvoorbeeld zonder internet of net na het installeren. Alles wat voor alle spelers open is, is er nu altijd.
 - Als een andere mod de tabbladen met objecten opnieuw maakt, worden de Deco Blocks teruggezet.
 
-## v2.0.3 (beta)
-- **Tien nieuwe thema's** (eerst alleen voor beta): **Jungle**, **Castle**, **Crystal Cave**, **Sakura**, **Steampunk**, **Arcade**, **Toxic**, **Storm**, **Cloud Kingdom** en **Circus**. Elk met een eigen landschap, eigen blokken en een eigen baas: Tiki Mask, Dark Knight, Crystal Heart, Red Oni, Clockwork Owl, Pixel Ghost, Slime King, Thunder Cloud, Sun Guardian en Evil Clown.
+## v2.0.3
+- **Tien nieuwe thema's**: **Jungle**, **Castle**, **Crystal Cave**, **Sakura**, **Steampunk**, **Arcade**, **Toxic**, **Storm**, **Cloud Kingdom** en **Circus**. Elk met een eigen landschap, eigen blokken en een eigen baas: Tiki Mask, Dark Knight, Crystal Heart, Red Oni, Clockwork Owl, Pixel Ghost, Slime King, Thunder Cloud, Sun Guardian en Evil Clown.
 - **Meer detail in elk thema**: negen nieuwe soorten blokken, licht en schaduw op bomen, bergen, gebouwen en wolken, stof in het licht, stenen op de grond, en fijnere randen, slopes en spikes.
 - **Bug opgelost: grijze lucht** na Remove Generated in een nieuw level. De achtergrond en de grond krijgen nu hun eigen kleur terug.
 - **Bug opgelost**: sommige gebouwde levels hadden een onhaalbaar stukje: een bal die in een zwaartekrachtportaal moest klikken, of een kubus die ondersteboven uit het level viel.
 - In het thema **Final Fantasy** staan geen woorden meer, alleen hartjes.
 - Het themavenster heeft pagina's.
 
-## v2.0.2 (beta)
-- **Twee nieuwe thema's** (eerst alleen voor beta), gevraagd door een kijker: **Nine Circles** (zwart en dieprood, rails in de blokken, tandwielen en negen gloeiende cirkels) en **Final Fantasy**, naar de challenge (knalroze en zwart, gescheurde randen, pixelhartjes en overal woorden).
+## v2.0.2
+- **Twee nieuwe thema's**, gevraagd door een kijker: **Nine Circles** (zwart en dieprood, rails in de blokken, tandwielen en negen gloeiende cirkels) en **Final Fantasy**, naar de challenge (knalroze en zwart, gescheurde randen, pixelhartjes en overal woorden).
 - Allebei met een eigen baas: **The Ninth Circle** en **Broken Heart**.
 
-## v2.0.1 (beta)
-- **Speel macro** (eerst alleen voor beta): druk in Build Level op **Macro** en dan op **Play Macro**. Het spel opent je level en de mod speelt het voor je, met of zonder de coins. Ga je dood, dan begint de macro weer vanaf het begin.
+## v2.0.1
+- **Speel macro**: druk in Build Level op **Macro** en dan op **Play Macro**. Het spel opent je level en de mod speelt het voor je, met of zonder de coins. Ga je dood, dan begint de macro weer vanaf het begin.
 - **Mega Hack**: opslaan maakt nu ook een `.gdr2`-bestand (het nieuwe formaat van Mega Hack v9 en Eclipse) en zet het meteen in de replay-map van Mega Hack als je die hebt.
 - De twee macroknoppen zijn nu één knop **Macro** met een klein venster, zodat ze de tekst onderaan niet meer bedekken.
 
-## v2.0.0 (beta)
-- **Macro van je level** (eerst alleen voor beta): druk na het bouwen op **Macro** in Build Level. Dat slaat `<naam van het level>.gdr` op en opent de map. Laad hem in een bot zoals xdBot of Eclipse om het hele level gespeeld te zien worden.
+## v2.0.0
+- **Macro van je level**: druk na het bouwen op **Macro** in Build Level. Dat slaat `<naam van het level>.gdr` op en opent de map. Laad hem in een bot zoals xdBot of Eclipse om het hele level gespeeld te zien worden.
 - **Macro + Coins**: hetzelfde, maar de bot pakt ook de coins waar de builder een weg naartoe heeft gemaakt.
 
-## v1.10.5 (beta)
+## v1.10.5
 - **Bug gefixt: Auto Newgrounds** gaf steeds TheFatRat. Een Newgrounds-nummer dat de mod eerder koos, wordt nu altijd vervangen door een nieuw nummer, ook na een herstart van het spel en ook bij Platformer. Lukt downloaden niet, dan probeert hij eerst nog twee andere Newgrounds-nummers.
 
-## v1.10.4 (beta)
-- **Rooms met een ship** (eerst alleen voor beta): sommige kamers hebben nu een ship-portaal. Vlieg langs poorten van blokken en spikes, en dan door een cube-portaal naar de uitgang. Getest in het echte spel door de bot.
+## v1.10.4
+- **Rooms met een ship**: sommige kamers hebben nu een ship-portaal. Vlieg langs poorten van blokken en spikes, en dan door een cube-portaal naar de uitgang. Getest in het echte spel door de bot.
 
-## v1.10.3 (beta)
+## v1.10.3
 - **Engels en Nederlands**: de mod is Engels, met een knop **Nederlands** in het modmenu (linksboven). Ook de changelog is er in beide talen.
 - **Triggers op de muziek**: pulsen, schudden en flitsen volgen nu hoe hard het nummer is. Rustige stukken krijgen minder, een drop krijgt een nieuw effect, en alles valt op het begin van een maat.
-- **Platformer: Orbs & Pads** (eerst alleen voor beta): kies bij Rooms, Obby en Only Up zelf welke orbs en pads erin komen. Kamers die er een nodig hebben die uit staat, worden overgeslagen.
+- **Platformer: Orbs & Pads**: kies bij Rooms, Obby en Only Up zelf welke orbs en pads erin komen. Kamers die er een nodig hebben die uit staat, worden overgeslagen.
 - **Auto Newgrounds** kiest nu elke keer een ander nummer, nooit een van de laatste 4.
 
-## v1.10.2 (beta)
-- **Auto music van Newgrounds** in Build Level (eerst alleen voor beta): tik op het gouden "Auto: Game songs" naast Main Game Song om te wisselen naar "Auto: Newgrounds". De mod kiest een nummer dat past bij de moeilijkheid en het thema, downloadt het en bouwt het level op de beat ervan. Lukt de download niet, dan pakt hij een nummer van het spel.
+## v1.10.2
+- **Auto music van Newgrounds** in Build Level: tik op het gouden "Auto: Game songs" naast Main Game Song om te wisselen naar "Auto: Newgrounds". De mod kiest een nummer dat past bij de moeilijkheid en het thema, downloadt het en bouwt het level op de beat ervan. Lukt de download niet, dan pakt hij een nummer van het spel.
 - **Platformer**: naast Auto music een knop **Mix / Game / Newgrounds**, zodat je zelf kiest waar de nummers vandaan komen.
 
-## v1.10.1 (beta)
+## v1.10.1
 - **Tower** (Platformer, eerst alleen voor beta): klim verdieping na verdieping omhoog, de weg naar boven ligt elke keer aan de andere kant. Ruim 4x sneller gemaakt dan eerst. Je kiest zelf hoeveel checkpoints (0 mag ook).
 - **Find BPM** werkt nu ook op Android.
 - Android: de nummers van het spel zelf worden nu gevonden voor de beat.
@@ -55,7 +55,7 @@
 - Rooms: de Pads-kamer was te ver; nu is er een landingsplatform achter de paal en de paal is lager.
 - Platformer: lopen van een randje en dan loslaten remt nu af zoals in het echte spel, dus de levels kloppen beter met wat je echt kan.
 
-## v1.10.0 (beta)
+## v1.10.0
 
 - **Android**: Autobuild werkt nu ook op Android (32 en 64 bit). Voor Geometry Dash 2.2081 op Android 64 bit is er een apart bestand.
 - **Beat** (knop bovenin Build Level): kies Auto, een eigen **BPM** (met Find BPM van het spel: tik mee met het nummer) of **Mijn lijnen**: de lijnen die je zelf tikt in de editor (Song-instellingen, Create Lines). De klikken van het level vallen dan op jouw tikken.

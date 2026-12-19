@@ -54,12 +54,12 @@ namespace {
         {"beat-tap", "Tap the beat yourself", Rank::Player},
         {"tower", "Platformer: Tower", Rank::Player},
         {"newgrounds-music", "Auto music from Newgrounds", Rank::Player},
-        {"platformer-parts", "Platformer: choose orbs and pads", std::nullopt},
-        {"room-ship", "Rooms with a ship", std::nullopt},
-        {"macro", "Save a macro (.gdr) of a built level", std::nullopt},
-        {"community-themes", "Themes: Nine Circles, Final Fantasy", std::nullopt},
-        {"more-themes", "10 more themes: Jungle to Circus", std::nullopt},
-        {"requested-themes", "Themes: Slaughter, Tidal Wave", std::nullopt},
+        {"platformer-parts", "Platformer: choose orbs and pads", Rank::Player},
+        {"room-ship", "Rooms with a ship", Rank::Player},
+        {"macro", "Save a macro (.gdr) of a built level", Rank::Player},
+        {"community-themes", "Themes: Nine Circles, Final Fantasy", Rank::Player},
+        {"more-themes", "10 more themes: Jungle to Circus", Rank::Player},
+        {"requested-themes", "Themes: Slaughter, Tidal Wave", Rank::Player},
     }};
 
     struct State {

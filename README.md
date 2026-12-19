@@ -19,9 +19,9 @@ Zonder key ben je **Player**. Met **Insert Key** in hetzelfde menu krijg je een 
 - **Beta Playtester** krijgt nieuwe onderdelen als eerste. Een beta-key werkt alleen voor de speler voor wie hij gemaakt is.
 - **Dev** kan in het devmenu keys maken en aan- of uitzetten, en kiezen welke rank een onderdeel mag gebruiken. Een dev-key werkt alleen op de eerste computer waarop hij gebruikt wordt. Wijzigen kan alleen met schrijfrechten op deze repository, via een ingelogde [GitHub CLI](https://cli.github.com).
 
-Nieuwe versies komen eerst als *pre-release* op GitHub. De knop **Update** geeft die alleen aan beta playtesters en devs. Zet een dev in het devmenu een onderdeel op **Everybody**, dan krijgt iedereen die versie.
+Alle onderdelen en alle versies zijn open voor iedereen. De knop **Update** haalt de nieuwste versie.
 
-## Deco Blocks (beta)
+## Deco Blocks
 
 Vooraan in het bouwmenu staan het **Deco Block**, het halve blok en twee slopes met het logo. Ze zijn onzichtbaar tijdens het spelen en hebben geen hitbox. Zet ze neer waar je decoratie wilt.
 
@@ -46,7 +46,7 @@ Vooraan in het bouwmenu staan het **Deco Block**, het halve blok en twee slopes 
 - Demons hebben in ship, UFO en swing spikes op alle muren, en in de wave is de weg naar een coin smaller dan de gewone weg.
 - **Extras**: *Show route* (stippen laten een weg door het level zien), *Gets harder* (het level begint makkelijker en eindigt op de gekozen moeilijkheid) en *Random name*.
 
-## Nieuwe levelbouwer (beta)
+## Nieuwe levelbouwer
 
 Gebruikt elke orb, pad, portal en vorm, plus slopes, en maakt elke keer een ander level. Elke vorm is aan en uit te zetten, ook de cube. Het level begint met de vorm, mini en snelheid uit de levelinstellingen.
 
@@ -77,7 +77,7 @@ In `online/config.json` staan alleen hashes van keys, nooit de keys zelf of spel
 ## Gebruiken
 
 1. Open je level in de editor en klik op de ronde blauwe knop met de spiraal, linksboven naast ongedaan maken.
-2. Kies een thema met de pijlen of met **Search Themes** (19 thema's, plus 14 voor beta-testers, zoals Slaughter, Tidal Wave, Jungle, Castle, Arcade en Circus, waaronder Aqua, Candy, Halloween, Christmas, Desert, NULL en Nullscapes), zet de schuiven goed en klik op **Generate Decoration**.
+2. Kies een thema met de pijlen of met **Search Themes** (33 thema's, zoals Slaughter, Tidal Wave, Jungle, Castle, Arcade en Circus, waaronder Aqua, Candy, Halloween, Christmas, Desert, NULL en Nullscapes), zet de schuiven goed en klik op **Generate Decoration**.
 3. Sla je level gewoon op. De decoratie bestaat uit normale GD-objecten.
 
 | Knop | Wat het doet |

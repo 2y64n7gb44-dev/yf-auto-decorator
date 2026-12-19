@@ -1,51 +1,51 @@
 # Changelog
 
-## v2.0.5 (beta)
-- **Two new themes**, ideas from the Discord (beta first): **Slaughter**, all red with black blocks, saws, hooks and scratches, and **Tidal Wave**, a sunny beach with palms and gigantic waves.
+## v2.0.5
+- **Two new themes**, ideas from the Discord: **Slaughter**, all red with black blocks, saws, hooks and scratches, and **Tidal Wave**, a sunny beach with palms and gigantic waves.
 - Both have a boss of their own: **The Slaughterer** and the **Tidal Shark**.
 
-## v2.0.4 (beta)
+## v2.0.4
 - **Bug fix**: the Deco Blocks were missing from the objects in the editor when GitHub could not be reached, for example without internet or right after installing. Everything that is open to all players now always shows up.
 - If another mod builds the object tabs again, the Deco Blocks are put back.
 
-## v2.0.3 (beta)
-- **Ten new themes** (beta first): **Jungle**, **Castle**, **Crystal Cave**, **Sakura**, **Steampunk**, **Arcade**, **Toxic**, **Storm**, **Cloud Kingdom** and **Circus**. Each has its own scenery, blocks and boss: Tiki Mask, Dark Knight, Crystal Heart, Red Oni, Clockwork Owl, Pixel Ghost, Slime King, Thunder Cloud, Sun Guardian and Evil Clown.
+## v2.0.3
+- **Ten new themes**: **Jungle**, **Castle**, **Crystal Cave**, **Sakura**, **Steampunk**, **Arcade**, **Toxic**, **Storm**, **Cloud Kingdom** and **Circus**. Each has its own scenery, blocks and boss: Tiki Mask, Dark Knight, Crystal Heart, Red Oni, Clockwork Owl, Pixel Ghost, Slime King, Thunder Cloud, Sun Guardian and Evil Clown.
 - **More detail in every theme**: nine new kinds of block designs, light and shade on trees, mountains, buildings and clouds, dust in the light, stones on the ground, and finer edges, slopes and spikes.
 - **Bug fix: grey sky** after Remove Generated in a new level. The background and ground now get their own colour back.
 - **Bug fix**: some built levels had a spot that could not be passed: a ball that had to click inside a gravity portal, or a cube that fell out of the level upside down.
 - The **Final Fantasy** theme has no words any more, only hearts.
 - The theme window has pages.
 
-## v2.0.2 (beta)
-- **Two new themes** (beta first), asked for by a viewer: **Nine Circles** (black and deep red, rails in the blocks, gears and nine glowing circles) and **Final Fantasy**, after the challenge (bright pink and black, torn edges, pixel hearts and words everywhere).
+## v2.0.2
+- **Two new themes**, asked for by a viewer: **Nine Circles** (black and deep red, rails in the blocks, gears and nine glowing circles) and **Final Fantasy**, after the challenge (bright pink and black, torn edges, pixel hearts and words everywhere).
 - Both have their own boss: **The Ninth Circle** and **Broken Heart**.
 
-## v2.0.1 (beta)
-- **Play Macro** (beta first): in Build Level, press **Macro**, then **Play Macro**. The game opens your level and the mod plays it for you, with or without the coins. Dying starts the macro again from the start.
+## v2.0.1
+- **Play Macro**: in Build Level, press **Macro**, then **Play Macro**. The game opens your level and the mod plays it for you, with or without the coins. Dying starts the macro again from the start.
 - **Mega Hack**: Save also makes a `.gdr2` file (the newer format of Mega Hack v9 and Eclipse) and puts it straight into the replays folder of Mega Hack when you have it.
 - The two macro buttons are now one **Macro** button with a small window, so they no longer cover the text at the bottom.
 
-## v2.0.0 (beta)
-- **Macro of your level** (beta first): after building a level, press **Macro** in Build Level. It saves `<level name>.gdr` and opens the folder. Load it in a bot such as xdBot or Eclipse to watch the whole level being played.
+## v2.0.0
+- **Macro of your level**: after building a level, press **Macro** in Build Level. It saves `<level name>.gdr` and opens the folder. Load it in a bot such as xdBot or Eclipse to watch the whole level being played.
 - **Macro + Coins**: the same, but the bot also takes the coins that the builder made a way to.
 
-## v1.10.5 (beta)
+## v1.10.5
 - **Bug fix: Auto Newgrounds** kept giving TheFatRat. A song of Newgrounds that the mod picked before is now always replaced by a new one, also after restarting the game and also in the Platformer tab. If a song can not be downloaded, it tries two other songs of Newgrounds first.
 
-## v1.10.4 (beta)
-- **Rooms with a ship** (beta first): some rooms now have a ship portal. Fly past gates of blocks and spikes, then through a cube portal onto the way out. Tested in the real game by the bot.
+## v1.10.4
+- **Rooms with a ship**: some rooms now have a ship portal. Fly past gates of blocks and spikes, then through a cube portal onto the way out. Tested in the real game by the bot.
 
-## v1.10.3 (beta)
+## v1.10.3
 - **English and Dutch**: the mod is in English, with a **Nederlands** button in the mod menu (top left). The changelog is in both languages too.
 - **Triggers follow the music**: pulses, shakes and flashes now follow how loud the song is. Quiet parts get less, a drop gets a new effect, and everything lands on the start of a bar.
-- **Platformer: Orbs & Pads** (beta first): choose which orbs and pads go into Rooms, Obby and Only Up. Rooms that need one that is off are left out.
+- **Platformer: Orbs & Pads**: choose which orbs and pads go into Rooms, Obby and Only Up. Rooms that need one that is off are left out.
 - **Auto Newgrounds** now picks a different song every time, never one of the last 4.
 
-## v1.10.2 (beta)
-- **Auto music from Newgrounds** in Build Level (beta first): tap the gold "Auto: Game songs" next to Main Game Song to switch to "Auto: Newgrounds". The mod picks a song that fits the difficulty and the theme, downloads it and builds the level on its beat. If the download fails, it uses a song of the game.
+## v1.10.2
+- **Auto music from Newgrounds** in Build Level: tap the gold "Auto: Game songs" next to Main Game Song to switch to "Auto: Newgrounds". The mod picks a song that fits the difficulty and the theme, downloads it and builds the level on its beat. If the download fails, it uses a song of the game.
 - **Platformer**: next to Auto music there is a **Mix / Game / Newgrounds** button, so you choose where the songs come from.
 
-## v1.10.1 (beta)
+## v1.10.1
 - **Tower** (Platformer, beta first): climb floor after floor; the way up is on the other side every time. More than 4x faster to make than before. You choose how many checkpoints (0 is fine too).
 - **Find BPM** now works on Android too.
 - Android: the songs of the game itself are now found for the beat.
@@ -55,7 +55,7 @@
 - Rooms: the Pads room was too far; there is now a landing platform behind the pillar, and the pillar is lower.
 - Platformer: walking off an edge and letting go now slows down like in the real game, so the levels match better with what you can really do.
 
-## v1.10.0 (beta)
+## v1.10.0
 - **Android**: Autobuild now works on Android too (32 and 64 bit). There is a separate file for Geometry Dash 2.2081 on Android 64 bit.
 - **Beat** (button at the top of Build Level): choose Auto, your own **BPM** (with Find BPM of the game: tap along with the song) or **My lines**: the lines you tap yourself in the editor (Song settings, Create Lines). The clicks of the level then land on your taps.
 - **Saved songs**: every song has a **USE** button again.
