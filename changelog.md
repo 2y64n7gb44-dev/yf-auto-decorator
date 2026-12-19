@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.0.6
+- **Custom particles** in the decoration: every theme gets its own, such as embers, petals, snow, bubbles, rain or confetti. Switch them off with **Particles**.
+- New theme **Scuffed**: badly decorated on purpose, with default blocks, loose gears and zigzags that go nowhere. Its boss is **Bob**.
+- **Only Decoration** replaces Generate Decoration and Regenerate. Press it again for another decoration.
+- **Ship parts** in built levels no longer dive into a purple spider orb all the time: the orbs are mixed, and the same one rarely comes twice in a row.
+
 ## v2.0.5
 - **Two new themes**, ideas from the Discord: **Slaughter**, all red with black blocks, saws, hooks and scratches, and **Tidal Wave**, a sunny beach with palms and gigantic waves.
 - Both have a boss of their own: **The Slaughterer** and the **Tidal Shark**.

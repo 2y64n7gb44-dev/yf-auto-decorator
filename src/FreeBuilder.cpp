@@ -210,6 +210,7 @@ namespace {
         bool m_mirrored = false;
         std::set<int> m_banned;     // times at which this part of the ship gets no orb
         bool m_noOrbs = false;
+        int m_lastOrbTick = 1 << 30;
         bool m_noDual = false;
         bool m_air = false;         // this part ends in the air, right before the next portal
         struct Play { Simulator::State one, two; bool both = false; size_t next = 0; } m_play;  // how far the level was checked
@@ -412,13 +413,16 @@ namespace {
             if (mode == Mode::Ship && !m_config.firework) {
                 // Orbs that turn out not to be needed are left out the next time.
                 m_banned.clear();
+                m_lastOrbTick = 1 << 30;
                 for (int round = 0; !m_config.stopped(); ++round) {
                     auto before = *this;
-                    m_noOrbs = round == 12;
+                    m_noOrbs = round == 9;
                     auto useless = fly(barStep(from), barStep(to) + extra);
                     if (useless.empty()) return;
                     *this = std::move(before);
                     m_banned.insert(useless.begin(), useless.end());
+                    // Everything before the first one that failed comes out the same again, so those orbs stay.
+                    if (round >= 5) m_lastOrbTick = std::min(m_lastOrbTick, *std::min_element(useless.begin(), useless.end()));
                 }
                 return;
             }
@@ -1297,17 +1301,23 @@ namespace {
                 return false;
             };
             // An orb nobody can do without: the ship dives or climbs, and the orb throws it the other way at once.
+            // Never the same one twice in a row, and not always the same way, as long as there is another.
+            int lastOrb = 0, lastWay = 0, kinds = 0;
+            for (int id : {part::OrbRed, part::OrbBlack, part::OrbDash, back ? part::OrbDashFlip : 0, back ? part::OrbSpider : 0, back ? part::OrbBlue : 0, back ? part::OrbGreen : 0}) kinds += on(id);
             auto throwOrb = [&](int tick) {
-                if (m_banned.contains(tick) || (!orbs.empty() && s.x < orbs.back() + 300) || (!portals.empty() && s.x < portals.back() + 120)) return false;
+                if (tick >= m_lastOrbTick || m_banned.contains(tick) || (!orbs.empty() && s.x < orbs.back() + 300) || (!portals.empty() && s.x < portals.back() + 120)) return false;
                 float const middle = kFlyHeight / 2;
-                for (int attempt = 0; attempt < 16; ++attempt) {
-                    bool const up = s.y > middle + 30 || (s.y > middle - 30 && rng.chance(0.5f));  // the way it throws
+                for (int attempt = 0; attempt < 14; ++attempt) {
+                    bool up = s.y > middle + 30 || (s.y > middle - 30 && rng.chance(0.5f));  // the way it throws
+                    if (attempt < 8 && lastWay == (up ? 1 : -1) && rng.chance(0.5f)) up = !up;
                     bool const hold = up == s.flipped;                                             // to go the other way first
                     bool const with = up != s.flipped;                                             // against gravity
                     // The ship can do by itself what all other orbs do.
                     int const spider = with && back && on(part::OrbSpider) ? int(part::OrbSpider) : 0;
-                    int id = spider && rng.chance(0.7f) ? spider : with ? choose(rng, std::array {part::OrbRed, part::OrbDash, back ? part::OrbDashFlip : 0, spider}) : on(part::OrbBlack) ? int(part::OrbBlack) : 0;
+                    int const flip = back ? int(part::OrbDashFlip) : 0, blue = back ? int(part::OrbBlue) : 0, green = back ? int(part::OrbGreen) : 0;
+                    int id = with ? choose(rng, std::array<int, 6> {part::OrbRed, part::OrbDash, flip, spider, blue, green}) : choose(rng, std::array<int, 5> {part::OrbBlack, part::OrbDash, flip, blue, green});
                     if (!id) continue;
+                    if (id == lastOrb && kinds > 1) continue;
                     int const at = tick + unit * (1 + rng.below(unit > 1 ? 6 : 12)), steps = tickStep(at) - m_steps;
                     if (steps < 40 || at > nextTick(landing - beats(5), unit)) continue;
                     int const gap = hold ? std::max(16, static_cast<int>(m_tune.slip * 2 * 240)) : 0;  // to let go before the click
@@ -1332,7 +1342,7 @@ namespace {
                         empty.step(rising, true), empty.step(falling, false);
                         away = std::max({away, static_cast<float>(t.y - std::max(rising.y, falling.y)), static_cast<float>(std::min(rising.y, falling.y) - t.y)});
                     }
-                    fine = !t.dead && away > (id == part::OrbSpider ? 100 : 150);
+                    fine = !t.dead && away > 90;
                     float const floor = id == part::OrbSpider ? 0.f : 24.f;
                     if (t.y < floor || t.y > kFlyHeight - floor) fine = false;
                     for (int k = next; fine && k < next + 4 * unit; k += unit) {
@@ -1346,6 +1356,7 @@ namespace {
                     for (int i = 0; i < steps; ++i) step(hold && i < steps - gap);
                     open = world;
                     orbs.push_back(o.x);
+                    lastOrb = id, lastWay = up ? 1 : -1;
                     strictOrbs.push_back({o.x, tick, states.size()});
                     for (int i = 0; i < after; ++i) step(i < press);
                     return true;

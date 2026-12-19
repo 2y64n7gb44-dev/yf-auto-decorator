@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.0.6
+- **Eigen particles** in de versiering: elk thema heeft zijn eigen deeltjes, zoals vonken, blaadjes, sneeuw, bubbels, regen of confetti. Uitzetten kan met **Deeltjes**.
+- Nieuw thema **Scuffed**: expres slecht versierd, met standaardblokken, losse tandwielen en zigzags die nergens heen gaan. De baas is **Bob**.
+- **Alleen versiering** vervangt Versiering maken en Opnieuw maken. Druk nog een keer voor een andere versiering.
+- **Ship-stukken** in gemaakte levels duiken niet meer steeds naar een paarse spider-orb: de orbs wisselen elkaar af, en dezelfde komt zelden twee keer achter elkaar.
+
 ## v2.0.5
 - **Twee nieuwe thema's**, ideeën uit de Discord: **Slaughter**, helemaal rood met zwarte blokken, zagen, haken en krassen, en **Tidal Wave**, een zonnig strand met palmen en reusachtige golven.
 - Allebei hebben ze een eigen baas: **The Slaughterer** en de **Tidal Shark**.

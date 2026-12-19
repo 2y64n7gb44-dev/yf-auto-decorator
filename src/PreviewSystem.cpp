@@ -96,6 +96,7 @@ namespace yfad {
             batch->addChild(sprite, order);
         };
         for (auto const& o : result.objects) {
+            if (o.particles) continue;  // only the level itself has these
             auto it = looks.find(o.id);
             if (it == looks.end()) it = looks.emplace(o.id, lookOf(o.id)).first;
             add(o, it->second.main, o.base, o.zOrder * 2);

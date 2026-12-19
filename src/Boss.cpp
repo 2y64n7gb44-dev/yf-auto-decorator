@@ -8,7 +8,7 @@ namespace {
     // One for every theme, in the order of builtinStyles()
     enum class Kind {
         Cube, Spirit, Monolith, Machine, Skull, Demon, Phoenix, Golem, Alien, Treant, Drone, Furnace, Octopus, Cupcake, Pumpkin, Snowman, Pharaoh, Eye, Door, Rings, Heart,
-        Tiki, Knight, Geode, Oni, Owl, Ghost, Slime, Cloud, Angel, Clown, Butcher, Shark, Count
+        Tiki, Knight, Geode, Oni, Owl, Ghost, Slime, Cloud, Angel, Clown, Butcher, Shark, Bob, Count
     };
     static_assert(static_cast<int>(Kind::Count) == kBuiltinStyles);
     constexpr size_t kKinds = static_cast<size_t>(Kind::Count);
@@ -49,6 +49,7 @@ namespace {
         {"Evil Clown", {22, 14}, {255, 238, 226}, {70, 110, 240}, {255, 226, 90}},
         {"The Slaughterer", {24, 8}, {120, 8, 16}, {206, 200, 206}, {255, 96, 80}},
         {"Tidal Shark", {34, 16}, {74, 122, 158}, {226, 242, 250}, {255, 232, 110}},
+        {"Bob", {22, 14}, {56, 116, 236}, {0, 200, 60}, {255, 255, 255}},
     }};
 
     /// Where the boss hangs: from the player, and above the ground
@@ -699,6 +700,20 @@ namespace {
                 for (int i = -2; i <= 2; ++i) spike(i * 11.f, -40 + std::abs(i) * 2.f, 9, 10, true, Role::Shine, 22);
                 for (float side : {-1.f, 1.f}) oval({side * 7, 24}, 4, 6, Role::Line, 20);
                 break;
+            case Kind::Bob: {  // badly drawn, like everything in this theme
+                auto box = [&](float x, float y, float w, float h, Role role, int order, float rot) { g.put(kBlock, {x, y}, w / 30, h / 30, role, z, order, 0).rot = rot; };
+                g.stroke({-50, -4}, {-82, 26}, 6, Role::Line, z, 0, 0), g.stroke({50, -8}, {76, -38}, 6, Role::Line, z, 0, 0);
+                for (float k : {-14.f, 0.f, 15.f}) g.stroke({-82, 26}, {-88 + k * 0.6f, 42 - std::abs(k) * 0.3f}, 4, Role::Line, z, 0, 0), g.stroke({76, -38}, {82 + k * 0.6f, -53}, 4, Role::Line, z, 0, 0);
+                g.stroke({-20, -46}, {-27, -76}, 6, Role::Line, z, 0, 0), g.stroke({22, -46}, {24, -72}, 6, Role::Line, z, 0, 0), box(-33, -77, 24, 8, Role::Line, 0, -6), box(31, -74, 24, 8, Role::Line, 0, 9);
+                box(0, 0, 108, 100, Role::Line, 2, -4), box(1, 0, 97, 89, Role::Fill, 3, -2);
+                box(-30, -32, 22, 15, Role::Detail, 4, 12), box(34, 36, 15, 19, Role::Detail, 4, -20);
+                for (int i = -1; i <= 1; ++i) g.stroke({i * 8.f, 48}, {i * 17.f - 3, 70.f - i * 4}, 4, Role::Line, z, 1, 0);  // three hairs
+                oval({-eye.x, eye.y}, 37, 37, Role::Line, 20), oval({-eye.x, eye.y}, 30, 30, Role::Accent, 21), oval({-eye.x + 6, eye.y - 4}, 9, 9, Role::Line, 22);
+                oval({eye.x, eye.y}, 24, 24, Role::Line, 20), oval({eye.x, eye.y}, 18, 18, Role::Accent, 21), oval({eye.x - 3, eye.y + 3}, 8, 8, Role::Line, 22);
+                g.stroke({-28, -14}, {-8, -27}, 6, Role::Line, z, 20, 0), g.stroke({-8, -27}, {12, -24}, 6, Role::Line, z, 20, 0), g.stroke({12, -24}, {31, -10}, 6, Role::Line, z, 20, 0);
+                box(3, -30, 10, 10, Role::Shine, 21, 7);  // one tooth
+                break;
+            }
             case Kind::Count: break;
             case Kind::Machine:
                 glow(250);

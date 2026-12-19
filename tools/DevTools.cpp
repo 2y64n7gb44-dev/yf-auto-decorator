@@ -134,12 +134,39 @@ namespace {
     };
 }
 
+static void devParticles() {
+    auto read = [](int at, std::string const& value) {
+        std::string s;
+        for (int k = 0; k < 80; ++k) s += (k ? "a" : "") + (k == at ? value : std::string("0"));
+        ParticleStruct out;
+        GameToolbox::particleStringToStruct(s, out);
+        return out;
+    };
+    constexpr size_t size = offsetof(ParticleStruct, sFrame);
+    std::ofstream f(devOut() + "/particles.txt");
+    auto const zero = read(-1, "");
+    for (int i = 0; i < 80; ++i) {
+        auto const a = read(i, "1");
+        f << i << ":";
+        for (size_t b = 0; b < size; ++b) if (reinterpret_cast<char const*>(&a)[b] != reinterpret_cast<char const*>(&zero)[b]) f << " " << b;
+        f << "\n";
+    }
+    f << "offsets: EmissionRate " << offsetof(ParticleStruct, EmissionRate) << " StartSize " << offsetof(ParticleStruct, StartSize) << " EndSize " << offsetof(ParticleStruct, EndSize) << " FadeIn " << offsetof(ParticleStruct, FadeInTime)
+      << " StartRadius " << offsetof(ParticleStruct, StartRadius) << " EmitterMode " << offsetof(ParticleStruct, EmitterMode) << " additive " << offsetof(ParticleStruct, isBlendAdditive) << " idx " << offsetof(ParticleStruct, customParticleIdx) << " uniform " << offsetof(ParticleStruct, uniformColorMode)
+      << " friction " << offsetof(ParticleStruct, frictionPos) << " respawn " << offsetof(ParticleStruct, respawn) << " order " << offsetof(ParticleStruct, orderSensitive) << " rgbsync " << offsetof(ParticleStruct, startRGBVarSync) << " frictionSize " << offsetof(ParticleStruct, frictionSize) << "\n";
+    auto object = ParticleGameObject::create();
+    f << "default: " << std::string(object->getSaveString(nullptr)) << "\n";
+    f.close();
+    std::ofstream(devOut() + "/done.txt") << "ok";
+}
+
 class $modify(MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
         static bool once = false;
         if (!once && !env("YFAD_DEV").empty()) {
             once = true;
+            if (env("YFAD_DEV") == "particles") { devParticles(); return true; }  // which number of a particle string means what
             if (env("YFAD_DEV") == "test") { devSelfTest(); return true; }
             if (env("YFAD_DEV") == "phys") { devPhysics(); return true; }
             if (env("YFAD_DEV") == "platphys") { devPlatformerPhysics(); return true; }

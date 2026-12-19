@@ -44,7 +44,6 @@ namespace yfad {
         void onAnalyze(cocos2d::CCObject* sender);
         void onPreview(cocos2d::CCObject* sender);
         void onGenerate(cocos2d::CCObject* sender);
-        void onRegenerate(cocos2d::CCObject* sender);
         void onOnlyBackground(cocos2d::CCObject* sender);
         void onDecoStyle(cocos2d::CCObject* sender);
         void onUndo(cocos2d::CCObject* sender);
@@ -62,7 +61,7 @@ namespace yfad {
         Toggler* m_symmetry = nullptr;
         Toggler* m_levelColors = nullptr;
         Toggler* m_noHitbox = nullptr;
-        Toggler* m_spikes = nullptr;
+        Toggler* m_spikes = nullptr, *m_particles = nullptr;
         geode::TextInput* m_layer = nullptr;
         geode::TextInput* m_backLayer = nullptr;
         geode::TextInput* m_seed = nullptr;

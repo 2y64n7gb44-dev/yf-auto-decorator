@@ -59,7 +59,8 @@ namespace {
         {"macro", "Save a macro (.gdr) of a built level", Rank::Player},
         {"community-themes", "Themes: Nine Circles, Final Fantasy", Rank::Player},
         {"more-themes", "10 more themes: Jungle to Circus", Rank::Player},
-        {"requested-themes", "Themes: Slaughter, Tidal Wave", Rank::Player},
+        {"requested-themes", "Themes: Slaughter, Tidal Wave, Scuffed", Rank::Player},
+        {"particles", "Custom particles in the background", Rank::Player},
     }};
 
     struct State {

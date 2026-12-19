@@ -10,8 +10,8 @@ R Nine Circles, V Final Fantasy, J Jungle, B Castle, Z Crystal Cave, O Sakura, U
 import csv, pathlib
 here = pathlib.Path(__file__).parent
 dump = {int(r["id"]): r for r in csv.DictReader(open(here / "objects-2.2091.tsv", encoding="utf8"), delimiter="\t")}
-ORDER = "MGITNHFCSAYDQKWXELPRVJBZOU2345678"
-LIKE = {"7": "HR", "8": "Q"}  # Slaughter and Tidal Wave use the objects of these styles
+ORDER = "MGITNHFCSAYDQKWXELPRVJBZOU23456789"
+LIKE = {"7": "HR", "8": "Q", "9": "MD"}  # Slaughter and Tidal Wave use the objects of these styles
 # ids, category, styles, base role, detail role, scale min, max, rotation min, max
 SPEC = [
  # building blocks of the generator

@@ -80,7 +80,7 @@ namespace {
         Ref<DecoratorPopup> m_popup;
         ccColor3B m_background {};
 
-        ccColor3B background() { return editorLayer()->m_levelSettings->m_effectManager->getColorAction(1000)->m_color; }
+        ccColor3B background() { /* m_color is garbage in a new level */ return editorLayer()->m_levelSettings->m_effectManager->getColorAction(1000)->m_fromColor; }
         bool checkbox(char const* id, bool expected) {
             auto toggler = typeinfo_cast<Toggler*>(m_popup->getChildByIDRecursive(id));
             return toggler && toggler->isToggled() == expected;
@@ -332,12 +332,12 @@ namespace {
             devScreenshot("generated_popup");
             check(editor::findGenerated(editorLayer()).size() > 100, "Generate button places objects");
             auto before = editor::findGenerated(editorLayer()).size();
-            press("regenerate");
+            press("generate");
             m_placed = before;
             later(schedule_selector(Test::buttons), 1.5f);
         }
         void buttons(float) {
-            check(currentConfig().seed != 77 && editor::findGenerated(editorLayer()).size() > 100, "Regenerate uses a new seed");
+            check(currentConfig().seed != 77 && editor::findGenerated(editorLayer()).size() > 100, "a second Only Decoration uses a new seed");
             press("undo");
             check(editor::findGenerated(editorLayer()).size() == m_placed, "Undo button restores the previous generation");
             press("remove");

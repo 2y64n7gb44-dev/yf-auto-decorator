@@ -326,7 +326,7 @@ namespace yfad {
         this->buildSettings();
         this->buildActions();
         this->refresh();
-        this->setStatus("Pick a theme and press Generate, or start with Build Level.");
+        this->setStatus("Pick a theme and press Only Decoration, or start with Build Level.");
         return true;
     }
 
@@ -357,7 +357,7 @@ namespace yfad {
             button->setID(id);
             m_styleMenu->addChild(button);
         };
-        add("Search Themes", "GJ_button_01.png", 131, menu_selector(DecoratorPopup::onSearchThemes), "search-themes");
+        add("Search Themes", "GJ_button_01.png", 127, menu_selector(DecoratorPopup::onSearchThemes), "search-themes");
     }
 
     // What the colours of the palette are for; the last two are the sky and the ground of the level.
@@ -441,6 +441,10 @@ namespace yfad {
             m_spikes = toggle("Spikes", 448, extraRow ? 162 : 147, &GenerationConfig::spikes);
             m_spikes->setID("spikes");
         }
+        if (online::allowed(online::Feature::Particles)) {
+            m_particles = toggle("Particles", 213, 132, &GenerationConfig::particles);
+            m_particles->setID("particles");
+        }
         if (noHitbox) {
             m_noHitbox = toggle("No hitbox", 299, 141, &GenerationConfig::noHitbox);
             m_noHitbox->setID("no-hitbox");
@@ -510,11 +514,8 @@ namespace yfad {
         };
         add("Analyze", "GJ_button_02.png", 68, 42, 88, menu_selector(DecoratorPopup::onAnalyze), "analyze");
         add("Preview", "GJ_button_02.png", 68, 18, 88, menu_selector(DecoratorPopup::onPreview), "preview");
-        add("Generate Decoration", "GJ_button_01.png", 210, 42, 162, menu_selector(DecoratorPopup::onGenerate), "generate");
-        if (online::allowed(online::Feature::OnlyBackground)) {
-            add("Regenerate", "GJ_button_01.png", 168, 18, 78, menu_selector(DecoratorPopup::onRegenerate), "regenerate");
-            add("Only Background", "GJ_button_02.png", 252, 18, 78, menu_selector(DecoratorPopup::onOnlyBackground), "only-background");
-        } else add("Regenerate", "GJ_button_01.png", 210, 18, 162, menu_selector(DecoratorPopup::onRegenerate), "regenerate");
+        add("Only Decoration", "GJ_button_01.png", 210, 42, 162, menu_selector(DecoratorPopup::onGenerate), "generate");
+        if (online::allowed(online::Feature::OnlyBackground)) add("Only Background", "GJ_button_02.png", 210, 18, 162, menu_selector(DecoratorPopup::onOnlyBackground), "only-background");
         add("Undo Decoration", "GJ_button_03.png", 368, 42, 122, menu_selector(DecoratorPopup::onUndo), "undo");
         add("Remove Generated", "GJ_button_06.png", 368, 18, 122, menu_selector(DecoratorPopup::onRemove), "remove");
         bool decoBlocks = online::allowed(online::Feature::DecoBlock);
@@ -536,6 +537,7 @@ namespace yfad {
         m_levelColors->setToggled(c.levelColors);
         if (m_noHitbox) m_noHitbox->setToggled(c.noHitbox);
         if (m_spikes) m_spikes->setToggled(c.spikes);
+        if (m_particles) m_particles->setToggled(c.particles);
         if (m_layer) m_layer->setString(std::to_string(c.editorLayer));
         if (m_backLayer) m_backLayer->setString(std::to_string(c.backgroundLayer));
         m_seed->setString(std::to_string(c.seed));
@@ -661,6 +663,7 @@ namespace yfad {
         auto config = currentConfig();
         config.maxObjects = static_cast<int>(Mod::get()->getSettingValue<int64_t>("max-objects"));
         config.spikes &= online::allowed(online::Feature::NewBuilder);
+        config.particles &= online::allowed(online::Feature::Particles);
         config.noHitbox &= online::allowed(online::Feature::NoHitbox);
         config.onlyBackground &= online::allowed(online::Feature::OnlyBackground);
         if (!online::allowed(online::Feature::DecoLayer)) config.editorLayer = config.backgroundLayer = 0;
@@ -684,7 +687,7 @@ namespace yfad {
             // The theme of a platformer level; the sliders stay those of the player
             look->density = config.density, look->detail = config.detail, look->glow = config.glow, look->randomness = config.randomness;
             look->background = std::max(config.background, 40.f), look->symmetry = config.symmetry, look->levelColors = config.levelColors;
-            look->spikes = config.spikes, look->maxObjects = config.maxObjects, look->editorLayer = config.editorLayer, look->backgroundLayer = config.backgroundLayer;
+            look->spikes = config.spikes, look->particles = config.particles, look->maxObjects = config.maxObjects, look->editorLayer = config.editorLayer, look->backgroundLayer = config.backgroundLayer;
             config = std::move(*look);
         }
         this->setBusy(true);
@@ -711,15 +714,22 @@ namespace yfad {
         }
     }
 
+    // What Only Decoration made last
+    static uint64_t s_lastSeed = 0;
+    static int s_lastStyle = -1;
+
     void DecoratorPopup::onGenerate(CCObject*) {
         currentConfig().onlyBackground = false;
-        this->generate(false);
+        // With decoration in the level already: another one, unless the player typed a seed of their own.
+        auto& config = currentConfig();
+        bool const same = s_lastStyle < 0 || (config.seed == s_lastSeed && config.style == s_lastStyle), again = same && !editor::findGenerated(m_editor).empty();
+        this->generate(again);
+        s_lastSeed = config.seed, s_lastStyle = config.style;
     }
     void DecoratorPopup::onOnlyBackground(CCObject*) {
         currentConfig().onlyBackground = true;
         this->generate(false);
     }
-    void DecoratorPopup::onRegenerate(CCObject*) { this->generate(true); }
 
     /// For the selected Deco Blocks, or else for the ones that are placed from now on
     void DecoratorPopup::onDecoStyle(CCObject*) {

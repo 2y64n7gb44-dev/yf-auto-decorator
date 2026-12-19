@@ -494,6 +494,28 @@ namespace {
         }
     }
 
+    /// The plain blocks of the game: squares in a row, or a blue grid in a thick black edge
+    void grid(Pen& p, float detail) {
+        if (std::min(p.w, p.h) < 45) {
+            float const inset = 4.5f;
+            for (float x = 0; x + 15 < p.reach() + 1; x += 30) for (float y = 0; y + 29 < p.h + 1; y += 30) {
+                float const l = x + inset, e = std::min(x + 30 - inset, p.w - inset), low = y + inset, top = y + 30 - inset;
+                p.rect(l, low, e, low + (top - low) * 0.6f, Role::Tile, 10), p.rect(l, low, e, low + (top - low) * 0.25f, Role::Detail, 11, 3);
+                p.frame(l, low, e, top, 0.9f, Role::Line, 12);
+            }
+            return;
+        }
+        float const edge = 13;
+        p.rect(edge, edge, p.w - edge, p.h - edge, Role::Tile, 10);
+        if (detail > 0.1f) {
+            int i = 0;
+            for (float x = edge + 8; x < p.reach(); x += 11, ++i) if (x < p.w - edge - 2) p.rect(x, edge, x + (i % 3 == 1 ? 3.f : 0.9f), p.h - edge, Role::Detail, 11, 2);
+            i = 0;
+            for (float y = edge + 8; y < p.h - edge - 2; y += 11, ++i) p.rect(edge, y, p.w - edge, y + (i % 3 == 1 ? 3.f : 0.9f), Role::Detail, 11, 2);
+        }
+        p.frame(edge, edge, p.w - edge, p.h - edge, 1.1f, Role::Line, 13);
+    }
+
     /// What every large block gets: small corners, and light that falls across it
     void finish(Pen& p, Interior design, float detail, Rng rng) {
         if (detail < 0.35f) return;
@@ -529,7 +551,7 @@ namespace {
     void drawInterior(Canvas& canvas, Box const& box, Interior design, float detail, float density, float glow, Rng rng) {
         Pen p(canvas, box);
         if (detail <= 0.01f) return;
-        if (std::min(p.w, p.h) < 45 && design != Interior::Bricks && design != Interior::Facets && design != Interior::Stripes && design != Interior::Stones && design != Interior::Pixels && design != Interior::Diamonds) {
+        if (std::min(p.w, p.h) < 45 && design != Interior::Bricks && design != Interior::Facets && design != Interior::Stripes && design != Interior::Stones && design != Interior::Pixels && design != Interior::Diamonds && design != Interior::Grid) {
             // A single row or column: one long inset panel reads better than a tiny pattern.
             if (design != Interior::Soil && design != Interior::Cracks) {
                 p.rect(6, 6, p.w - 6, p.h - 6, Role::Tile, 10);
@@ -572,6 +594,7 @@ namespace {
             case Interior::Clouds: cloudy(p, rng); break;
             case Interior::Slashes: slashes(p, detail, glow, rng); break;
             case Interior::Swell: swell(p, detail, rng); break;
+            case Interior::Grid: return grid(p, detail);  // no shine, no shadow: it has to look cheap
             case Interior::Tiles:
             case Interior::Plain: break;
         }

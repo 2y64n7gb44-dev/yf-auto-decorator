@@ -1,4 +1,5 @@
 #include "EditorIntegration.hpp"
+#include "Particles.hpp"
 #include "BackupManager.hpp"
 #include "Boss.hpp"
 #include "Canvas.hpp"
@@ -183,7 +184,7 @@ namespace {
 
     // -------------------------------------------------------------------- editor
     bool editor::isGenerated(GameObject* object) {
-        return markerOf(object) && DecorationDatabase::get().contains(object->m_objectID);
+        return markerOf(object) && (object->m_objectID == kParticles || DecorationDatabase::get().contains(object->m_objectID));
     }
 
     std::vector<GameObject*> editor::findGenerated(LevelEditorLayer* layer) {
@@ -1166,6 +1167,8 @@ namespace {
         if (o.flipY) s += ",5,1";
         if (o.sx != 1.f || o.sy != 1.f) s += fmt::format(",128,{:.4f},129,{:.4f}", o.sx, o.sy);
         if (o.highDetail) s += ",103,1";
+        // Custom particles in the colour of the object, that are already there when they come into view
+        if (o.particles) s += fmt::format(",145,{},147,1,211,1", particleString(static_cast<Air>(o.particles)));
         s += fmt::format(",20,{}", this->layerOf(o));
         if (o.zLayer <= ZB3) s += ",64,1,67,1";  // the background does not fade in at the screen edge
         return s + ";";

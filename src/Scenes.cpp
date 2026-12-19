@@ -1,4 +1,5 @@
 #include "Scenes.hpp"
+#include "Particles.hpp"
 
 namespace yfad {
 namespace {
@@ -55,6 +56,7 @@ namespace {
                 scene(backdrop, rng);
                 if (!paper) haze(), life(rng.fork(78));
                 upperAir(rng.fork(77));
+                if (cfg.particles) flying(backdrop, rng.fork(79));
             }
         }
 
@@ -127,6 +129,19 @@ namespace {
                 if (taken(x, 10)) continue;
                 oval({x, 0}, w, h, Role::Near, kNear, 56, 3);
                 if (w > 13) oval({x - w * 0.14f, h * 0.2f}, w * 0.5f, h * 0.36f, Role::Shine, kNear, 57, 4);
+            }
+        }
+
+        /// Custom particles of the game: one source for every piece of the level
+        void flying(Backdrop scene, Rng rng) {
+            for (float x = x0 + 60; x < x1 - 20;) {
+                auto const air = airOf(scene, rng);
+                auto const& look = airLook(air);
+                float const apart = look.apart * (1.5f - 0.5f * amount);
+                Role role = look.role;
+                if (air == Air::Confetti) role = std::array {Role::Sun, Role::Detail, Role::Line, Role::Accent}[rng.below(scene == Backdrop::Scuffed ? 4 : 3)];
+                if (!taken(x, look.y)) g.put(kParticles, {x, look.y}, 1, 1, role, kNear, 70, 2).particles = static_cast<uint8_t>(air);
+                x += apart * rng.range(0.85f, 1.15f);
             }
         }
 
@@ -1052,6 +1067,48 @@ namespace {
                     }
                     break;
                 }
+                case Backdrop::Scuffed: {
+                    for (float x = x0; x < x1 - 20;) {  // the squares of the default background
+                        float const w = std::min(rng.range(60, 170), x1 - x);
+                        for (float y = 0; y < 330;) {
+                            float const h = rng.range(50, 130);
+                            if (!taken(x + w / 2, y + h / 2)) {
+                                if (rng.chance(0.55f)) g.rect(x + 3, y + 3, x + w - 3, y + h - 3, Role::Shade, kFar, 0, 2);
+                                for (auto [l, b, e, t] : {std::array {x, y, x + w, y + 1.6f}, {x, y, x + 1.6f, y + h}}) g.rect(l, b, e, t, Role::Shade, kFar, 1, 2);
+                            }
+                            y += h;
+                        }
+                        x += w;
+                    }
+                    for (int i = per(75); i > 0; --i) {  // little tiles, dropped everywhere
+                        Vec const p {rng.range(x0, x1), rng.range(30, 320)};
+                        float const s = rng.range(7, 10), turn = rng.range(-40, 40), c = std::cos(turn * kPi / 180), n = std::sin(turn * kPi / 180);
+                        if (!taken(p.x, p.y)) for (int k = -1; k <= 1; ++k) for (int r = -1; r <= 1; ++r) {
+                            float const u = k * s * 1.12f, v = r * s * 1.12f;
+                            g.put(kBlock, {p.x + u * c + v * n, p.y - u * n + v * c}, s / 30, s / 30, Role::Far, kFar, 5, 3).rot = turn;
+                        }
+                    }
+                    for (int i = per(420); i > 0; --i) {  // zigzags that go nowhere
+                        Vec p {rng.range(x0 + 30, x1 - 160), rng.range(90, 300)};
+                        float side = rng.chance(0.5f) ? 1.f : -1.f;
+                        for (int k = 0, n = 2 + rng.below(3); k < n && p.y > 20; ++k, side = -side) {
+                            float const size = rng.range(45, 95);
+                            Vec const q {p.x + side * size, p.y - size};
+                            if (!taken(p.x, p.y)) g.stroke(p, q, 15, Role::Line, kMid, 10, 1), g.stroke(p, q, 12.4f, Role::Fill, kMid, 11, 1), g.stroke(p, q, 1.4f, Role::Detail, kMid, 12, 3);
+                            p = q;
+                        }
+                    }
+                    along(kMiddle, rng.fork(2), 150, 330, [&](float x, Rng& r, Depth const&) { looseGear({x, r.range(25, 290)}, r.range(44, 96), r); });
+                    for (int i = per(260); i > 0; --i) {  // blocks on top of each other
+                        Vec p {rng.range(x0 + 40, x1 - 40), rng.range(30, 280)};
+                        if (!taken(p.x, p.y)) for (int k = 0; k < 3; ++k) {
+                            float const w = rng.range(10, 32), h = rng.range(12, 60);
+                            g.rect(p.x - w / 2 - 1.3f, p.y - h / 2 - 1.3f, p.x + w / 2 + 1.3f, p.y + h / 2 + 1.3f, Role::Line, kMid, 14 + k * 2, 2), g.rect(p.x - w / 2, p.y - h / 2, p.x + w / 2, p.y + h / 2, Role::Fill, kMid, 15 + k * 2, 2);
+                            p.x += rng.range(-20, 24), p.y += rng.range(-26, 26);
+                        }
+                    }
+                    break;
+                }
                 case Backdrop::Prison: {
                     for (auto const& layer : {kFarthest, kMiddle}) along(layer, rng.fork(layer.salt), 130 * layer.scale + 20, 210 * layer.scale + 20, [&](float x, Rng& r, Depth const& d) {
                         float w = 34 * d.scale;
@@ -1133,6 +1190,20 @@ namespace {
                 if (low > 0.5f) g.rect(l, h * 0.8f, l + w / 6, h * 0.8f + low, role, kNear, 10, 2);
                 g.triangle(l, h * 0.8f + low, w / 6, std::abs(up - before), i >= 3, false, role, kNear, 10, 2);
             }
+        }
+
+        /// A black gear with a white edge that nobody connected to anything
+        void looseGear(Vec p, float size, Rng& r) {
+            if (taken(p.x, p.y)) return;
+            float const turn = r.range(0, 36);
+            for (auto [extra, role, order] : {std::tuple {1.5f, Role::Line, 20}, {0.f, Role::Fill, 21}}) {
+                for (int i = 0; i < 10; ++i) {
+                    float const a = (turn + i * 36) * kPi / 180, far = size * 0.5f + extra;
+                    g.stroke({p.x + std::cos(a) * size * 0.2f, p.y + std::sin(a) * size * 0.2f}, {p.x + std::cos(a) * far, p.y + std::sin(a) * far}, size * 0.13f + extra * 2, role, kMid, order, 2);
+                }
+                g.disc(p, size * 0.82f + extra * 2, role, kMid, order, 1);
+            }
+            g.disc(p, size * 0.52f, Role::Detail, kMid, 22, 2), g.disc(p, size * 0.4f, Role::BgA, kMid, 23, 2), g.disc(p, size * 0.16f, Role::Detail, kMid, 24, 3);
         }
 
         /// A leaf with a vein, from its stalk outwards

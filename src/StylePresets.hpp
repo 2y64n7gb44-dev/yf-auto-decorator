@@ -12,13 +12,13 @@ namespace yfad {
     enum class Backdrop : uint8_t {
         City, Mountains, Snow, Forest, Hills, Spires, Volcano, Factory, Circuit, Retro, Cosmos, Rings, Shards, Panels, Bokeh, Prison,
         Ocean, Candy, Graveyard, Village, Desert, Void, Liminal, Circles, Hearts,
-        Jungle, Castle, Cave, Sakura, Clockwork, Arcade, Toxic, Storm, Heaven, Circus, Slaughter, Tide
+        Jungle, Castle, Cave, Sakura, Clockwork, Arcade, Toxic, Storm, Heaven, Circus, Slaughter, Tide, Scuffed
     };
 
     /// What the inside of a block looks like
     enum class Interior : uint8_t {
         Plain, Tiles, Panels, Bricks, Facets, Circuit, Ribs, Cracks, Frames, Stripes, Soil, Lattice, Rails, Hearts,
-        Stones, Gems, Gears, Pixels, Bubbles, Planks, Diamonds, Bolts, Clouds, Slashes, Swell
+        Stones, Gems, Gears, Pixels, Bubbles, Planks, Diamonds, Bolts, Clouds, Slashes, Swell, Grid
     };
 
     /// What runs along the top edge of a block
@@ -50,12 +50,12 @@ namespace yfad {
         Support support;
     };
 
-    constexpr int kBuiltinStyles = 33;
+    constexpr int kBuiltinStyles = 34;
     constexpr int kNewStyles = 12;  // the styles from here on are the ones of version 1.6.5
     constexpr int kCommunityStyles = 19;  // asked for by players: Nine Circles and Final Fantasy
     constexpr int kMoreStyles = 21;  // from Jungle to Circus, of version 2.0.3
-    constexpr int kRequestedStyles = 31;  // ideas of players: Slaughter and Tidal Wave
-    /// Modern ... Tidal Wave, in the order of the style bits in the object table.
+    constexpr int kRequestedStyles = 31;  // ideas of players: Slaughter, Tidal Wave and Scuffed
+    /// Modern ... Scuffed, in the order of the style bits in the object table.
     std::array<StyleDef, kBuiltinStyles> const& builtinStyles();
     int styleIndex(std::string const& key);  // -1 when unknown
 
@@ -73,6 +73,7 @@ namespace yfad {
         uint64_t seed = 1;
         bool noHitbox = false;        // blocks without a hitbox are decorated like real ones
         bool spikes = true;           // spikes are drawn in the style
+        bool particles = true;        // custom particles in the air: snow, embers, petals...
         bool onlyBackground = false;  // the background, and decoration on Deco Blocks
         int backgroundLayer = 0;      // the same for the background
         int editorLayer = 0;          // layer of the editor that the decoration is put on

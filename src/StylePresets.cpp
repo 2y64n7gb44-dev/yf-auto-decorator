@@ -173,6 +173,11 @@ namespace yfad {
              2.5f, false, 0.6f, 0.5f, 0.4f, 0.4f, 1.0f, 0.5f, 0.7f, 0.4f,
              {P::Plain, P::Scatter}, {B::Tide},
              {I::Swell, I::Bubbles}, Trim::Snow, Support::None},
+            {"scuffed", "Scuffed", "Badly decorated on purpose: default blocks, loose gears and zigzags.",
+             {{{{2,4,14},{20,52,132},{255,255,255},{74,134,236},{255,110,190},{40,110,255},{22,58,150},{70,130,240}}}, {38,100,220}, {18,58,176}},
+             1.5f, false, 0.0f, 0.15f, 0.0f, 0.5f, 0.2f, 0.1f, 0.2f, 0.2f,
+             {P::Plain}, {B::Scuffed},
+             {I::Grid}, Trim::None, Support::Pillar},
         }};
         return styles;
     }
