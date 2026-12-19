@@ -1,6 +1,6 @@
 # Changelog
 
-## Volgende versie
+## v2.0.4 (beta)
 - **Bug opgelost**: de Deco Blocks stonden niet bij de objecten in de editor als GitHub niet te bereiken was, bijvoorbeeld zonder internet of net na het installeren. Alles wat voor alle spelers open is, is er nu altijd.
 - Als een andere mod de tabbladen met objecten opnieuw maakt, worden de Deco Blocks teruggezet.
 
