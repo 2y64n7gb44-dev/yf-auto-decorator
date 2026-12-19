@@ -46,7 +46,7 @@
 - **Platformer**: naast Auto music een knop **Mix / Game / Newgrounds**, zodat je zelf kiest waar de nummers vandaan komen.
 
 ## v1.10.1
-- **Tower** (Platformer, eerst alleen voor beta): klim verdieping na verdieping omhoog, de weg naar boven ligt elke keer aan de andere kant. Ruim 4x sneller gemaakt dan eerst. Je kiest zelf hoeveel checkpoints (0 mag ook).
+- **Tower** (Platformer): klim verdieping na verdieping omhoog, de weg naar boven ligt elke keer aan de andere kant. Ruim 4x sneller gemaakt dan eerst. Je kiest zelf hoeveel checkpoints (0 mag ook).
 - **Find BPM** werkt nu ook op Android.
 - Android: de nummers van het spel zelf worden nu gevonden voor de beat.
 - Bug: de Beat-knop (eigen BPM of Mijn lijnen) deed niks bij het bouwen. Nu wel.

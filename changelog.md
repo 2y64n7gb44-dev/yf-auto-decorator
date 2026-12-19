@@ -46,7 +46,7 @@
 - **Platformer**: next to Auto music there is a **Mix / Game / Newgrounds** button, so you choose where the songs come from.
 
 ## v1.10.1
-- **Tower** (Platformer, beta first): climb floor after floor; the way up is on the other side every time. More than 4x faster to make than before. You choose how many checkpoints (0 is fine too).
+- **Tower** (Platformer): climb floor after floor; the way up is on the other side every time. More than 4x faster to make than before. You choose how many checkpoints (0 is fine too).
 - **Find BPM** now works on Android too.
 - Android: the songs of the game itself are now found for the beat.
 - Bug: the Beat button (own BPM or My lines) did nothing when building. It does now.
