@@ -28,7 +28,8 @@
     "newgrounds-music": "player",
     "platformer-parts": "player",
     "room-ship": "player",
-    "community-themes": "player"
+    "community-themes": "player",
+    "more-themes": "player"
   },
   "keys": [{
     "id": "301673c4",
