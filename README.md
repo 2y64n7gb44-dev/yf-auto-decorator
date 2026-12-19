@@ -39,7 +39,7 @@ Vooraan in het bouwmenu staan het **Deco Block**, het halve blok en twee slopes 
   - **Boss Fight**: kom langs de aanvallen en raak de knop aan het eind van elke ronde.
   - **Ship Boss**: vlieg met een ship om de baas heen en ontwijk lasers uit zijn ogen en handen, vuisten en kristallen (geïnspireerd op Kristal van akreik).
   - 16 thema's, bewegende platforms en spikes die mee versierd worden, en automatische muziek uit het spel of van Newgrounds.
-- **Boss fight** in Extras: het level eindigt met een baas, of het hele level is een gevecht. Elk van de 19 thema's heeft een eigen baas, die op de beat lasers uit zijn ogen schiet en blokken gooit. Met **New boss** krijg je elke keer een nieuwe baas; met een seed steeds dezelfde.
+- **Boss fight** in Extras: het level eindigt met een baas, of het hele level is een gevecht. Elk thema heeft een eigen baas, die op de beat lasers uit zijn ogen schiet en blokken gooit. Met **New boss** krijg je elke keer een nieuwe baas; met een seed steeds dezelfde.
 - **Daily Challenge** in het menu van de mod: elke dag (UTC) krijgt iedereen met dezelfde versie van de mod hetzelfde nieuwe level, met een andere moeilijkheid en een ander thema.
 - **Use triggers** in Build Level: effecten op de beat, zoals pulsen, zoom, kantelen, schudden, glitch en bewegende blokken. Met **Trigger Effects** kies je welke. Ze veranderen alleen hoe het level eruitziet.
 - Wave-delen gebruiken steile slopes; in de makkelijke levels ook brede.
@@ -77,7 +77,7 @@ In `online/config.json` staan alleen hashes van keys, nooit de keys zelf of spel
 ## Gebruiken
 
 1. Open je level in de editor en klik op de ronde blauwe knop met de spiraal, linksboven naast ongedaan maken.
-2. Kies een thema met de pijlen of met **Search Themes** (19 thema's, plus Nine Circles en Final Fantasy voor beta-testers, waaronder Aqua, Candy, Halloween, Christmas, Desert, NULL en Nullscapes), zet de schuiven goed en klik op **Generate Decoration**.
+2. Kies een thema met de pijlen of met **Search Themes** (19 thema's, plus 12 voor beta-testers, zoals Jungle, Castle, Arcade en Circus, waaronder Aqua, Candy, Halloween, Christmas, Desert, NULL en Nullscapes), zet de schuiven goed en klik op **Generate Decoration**.
 3. Sla je level gewoon op. De decoratie bestaat uit normale GD-objecten.
 
 | Knop | Wat het doet |

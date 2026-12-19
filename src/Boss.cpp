@@ -1,12 +1,14 @@
 #include "Boss.hpp"
 #include <cstdio>
 #include <map>
+#include <tuple>
 
 namespace yfad {
 namespace {
     // One for every theme, in the order of builtinStyles()
     enum class Kind {
-        Cube, Spirit, Monolith, Machine, Skull, Demon, Phoenix, Golem, Alien, Treant, Drone, Furnace, Octopus, Cupcake, Pumpkin, Snowman, Pharaoh, Eye, Door, Rings, Heart, Count
+        Cube, Spirit, Monolith, Machine, Skull, Demon, Phoenix, Golem, Alien, Treant, Drone, Furnace, Octopus, Cupcake, Pumpkin, Snowman, Pharaoh, Eye, Door, Rings, Heart,
+        Tiki, Knight, Geode, Oni, Owl, Ghost, Slime, Cloud, Angel, Clown, Count
     };
     static_assert(static_cast<int>(Kind::Count) == kBuiltinStyles);
     constexpr size_t kKinds = static_cast<size_t>(Kind::Count);
@@ -35,6 +37,16 @@ namespace {
         {"The Doorway", {18, 26}, {206, 206, 210}, {60, 60, 64}, {255, 255, 255}},
         {"The Ninth Circle", {25, 10}, {150, 8, 20}, {60, 2, 12}, {255, 206, 30}},
         {"Broken Heart", {28, 16}, {255, 118, 206}, {140, 30, 100}, {255, 255, 255}},
+        {"Tiki Mask", {22, 14}, {146, 92, 48}, {70, 170, 76}, {255, 232, 120}},
+        {"Dark Knight", {21, 12}, {96, 100, 122}, {58, 60, 78}, {255, 70, 50}},
+        {"Crystal Heart", {20, 8}, {70, 62, 110}, {150, 84, 232}, {140, 244, 255}},
+        {"Red Oni", {24, 16}, {214, 48, 48}, {130, 20, 30}, {255, 244, 206}},
+        {"Clockwork Owl", {22, 18}, {178, 116, 58}, {112, 72, 40}, {255, 224, 130}},
+        {"Pixel Ghost", {28, 22}, {84, 226, 120}, {190, 255, 200}, {255, 255, 255}},
+        {"Slime King", {26, 8}, {132, 220, 44}, {206, 255, 130}, {255, 255, 255}},
+        {"Thunder Cloud", {25, 4}, {96, 110, 140}, {140, 156, 188}, {255, 238, 110}},
+        {"Sun Guardian", {19, 6}, {255, 244, 214}, {255, 196, 72}, {110, 190, 255}},
+        {"Evil Clown", {22, 14}, {255, 238, 226}, {70, 110, 240}, {255, 226, 90}},
     }};
 
     /// Where the boss hangs: from the player, and above the ground
@@ -524,6 +536,137 @@ namespace {
                 for (int i = 0; i < 4; ++i) g.stroke({i % 2 ? 8.f : -7.f, 46.f - i * 22}, {i % 2 ? -7.f : 8.f, 24.f - i * 22}, 5, Role::Line, z, 4, 0);  // the crack
                 eyes(eye.x, eye.y, 30);
                 for (int i = -1; i <= 1; ++i) spike(i * 13.f, -20, 12, 10, false, Role::Line, 20);
+                break;
+            case Kind::Tiki:
+                glow(250);
+                for (int i = -3; i <= 3; ++i) {  // feathers
+                    float const a = (90 - i * 21) * kPi / 180, l = 92.f - std::abs(i) * 6;
+                    Vec const from {std::cos(a) * 40, 14 + std::sin(a) * 30}, to {std::cos(a) * l, 14 + std::sin(a) * (l - 10)};
+                    g.stroke(from, to, 18, Role::Line, z, 0, 0), oval(to, 18, 18, Role::Line, 0), g.stroke(from, to, 11, i % 2 ? Role::Detail : Role::Light, z, 1, 0), oval(to, 11, 11, i % 2 ? Role::Detail : Role::Light, 1);
+                }
+                g.rect(-46, -72, 46, 52, Role::Line, z, 2, 0), g.rect(-41, -67, 41, 47, Role::Fill, z, 3, 0);
+                for (float side : {-1.f, 1.f}) oval({side * 52, 0}, 24, 46, Role::Line, 1), oval({side * 52, 0}, 15, 36, Role::Detail, 2), g.rect(side * 33 - 5, -22, side * 33 + 5, -8, Role::Detail, z, 5, 0);
+                g.rect(-41, 34, 41, 40, Role::Detail, z, 4, 0);
+                spike(0, -16, 22, 34, true, Role::Line, 20), spike(0, -13, 13, 22, true, Role::Detail, 21);
+                g.rect(-32, -56, 32, -26, Role::Line, z, 20, 0);
+                for (int i = -2; i <= 2; ++i) g.rect(i * 12.f - 4.5f, -40, i * 12.f + 4.5f, -29, Role::Accent, z, 21, 0), g.rect(i * 12.f - 4.5f, -53, i * 12.f + 4.5f, -43, Role::Accent, z, 21, 0);
+                eyes(eye.x, eye.y, 26);
+                break;
+            case Kind::Knight:
+                glow(250);
+                g.stroke({-74, -66}, {-74, 40}, 11, Role::Line, z, 0, 0), g.stroke({-74, -32}, {-74, 42}, 6, Role::Shine, z, 1, 0), g.rect(-90, -42, -58, -34, Role::Line, z, 1, 0), spike(-74, 38, 13, 17, true, Role::Line, 0);  // a sword
+                oval({76, -14}, 56, 70, Role::Line, 0), oval({76, -14}, 46, 60, Role::Detail, 1), g.rect(72, -40, 80, 12, Role::Fill, z, 2, 0), g.rect(58, -18, 94, -10, Role::Fill, z, 2, 0);
+                for (int i = 0; i < 4; ++i) oval({i * 9.f - 4, 66.f + i * 7 - i * i * 2.4f}, 32.f - i * 5, 26.f - i * 4, Role::Light, 1);  // the plume
+                oval({0, 4}, 100, 112, Role::Line, 2), g.rect(-50, -64, 50, 4, Role::Line, z, 2, 0);
+                oval({0, 4}, 91, 103, Role::Fill, 3), g.rect(-45, -59, 45, 4, Role::Fill, z, 3, 0);
+                g.rect(-5, -59, 5, 54, Role::Detail, z, 5, 0);
+                g.rect(-43, eye.y - 11, 43, eye.y + 11, Role::Line, z, 20, 0);
+                for (float side : {-1.f, 1.f}) g.rect(side * eye.x - 10, eye.y - 5, side * eye.x + 10, eye.y + 5, Role::Accent, z, 21, 0), g.stroke({side * 8, eye.y + 13}, {side * 42, eye.y + 22}, 7, Role::Line, z, 22, 0);
+                for (int i = 0; i < 3; ++i) for (float side : {-1.f, 1.f}) g.rect(side * 24 - 11, -20.f - i * 12, side * 24 + 11, -15.f - i * 12, Role::Line, z, 20, 0);
+                break;
+            case Kind::Geode:
+                glow(280);
+                for (int i = 0; i < 11; ++i) {  // crystals all around
+                    float const a = (i * 360.f / 11 + 8) * kPi / 180, l = i % 2 ? 94.f : 80.f;
+                    for (auto [w, reach, role, o] : {std::tuple {22.f, l, Role::Line, 0}, {13.f, l - 5, i % 3 ? Role::Detail : Role::Accent, 1}}) g.stroke({std::cos(a) * 40, std::sin(a) * 40}, {std::cos(a) * (reach - 12), std::sin(a) * (reach - 12)}, w, role, z, o, 0), g.stroke({std::cos(a) * 60, std::sin(a) * 60}, {std::cos(a) * reach, std::sin(a) * reach}, w * 0.5f, role, z, o, 0);
+                }
+                oval({0, 0}, 122, 116, Role::Line, 3), oval({0, 0}, 112, 106, Role::Fill, 4), oval({0, 0}, 84, 78, Role::Line, 5), oval({0, 0}, 76, 70, Role::Detail, 6);
+                for (int i = 0; i < 7; ++i) spike(-30.f + i * 10, i % 2 ? -32.f : -28.f, 11, 14, true, Role::Accent, 7);
+                eyes(eye.x, eye.y, 24);
+                g.stroke({-16, -14}, {0, -19}, 5, Role::Line, z, 20, 0), g.stroke({16, -14}, {0, -19}, 5, Role::Line, z, 20, 0);
+                break;
+            case Kind::Oni:
+                glow(250);
+                for (int i = -4; i <= 4; ++i) spike(i * 15.f, 18.f - std::abs(i) * 5, 28, 62.f - std::abs(i) * 5, true, Role::Line, 0);  // wild hair
+                for (float side : {-1.f, 1.f}) {
+                    spike(side * 28, 46, 21, 46, true, Role::Line, 5), spike(side * 28, 46, 12, 35, true, Role::Accent, 6);
+                    g.stroke({side * 52, 10}, {side * 78, 22}, 12, Role::Line, z, 1, 0), spike(side * 80, 12, 16, 22, true, Role::Line, 1);
+                }
+                oval({0, 4}, 118, 110, Role::Line, 2), g.rect(-36, -64, 36, -20, Role::Line, z, 2, 0), oval({0, 4}, 109, 101, Role::Fill, 3), g.rect(-31, -59, 31, -20, Role::Fill, z, 3, 0);
+                for (float side : {-1.f, 1.f}) oval({side * 37, -12}, 22, 17, Role::Detail, 4), g.stroke({side * 8, 32}, {side * 20, 42}, 4, Role::Detail, z, 5, 0);
+                oval({0, -4}, 25, 17, Role::Detail, 20);
+                g.rect(-33, -42, 33, -20, Role::Line, z, 20, 0);
+                for (int i = -2; i <= 2; ++i) g.rect(i * 12.f - 4.5f, -38, i * 12.f + 4.5f, -24, Role::Accent, z, 21, 0);
+                for (float side : {-1.f, 1.f}) spike(side * 25, -27, 13, 24, true, Role::Line, 22), spike(side * 25, -26, 8, 18, true, Role::Accent, 23);
+                eyes(eye.x, eye.y, 25);
+                break;
+            case Kind::Owl:
+                glow(250);
+                for (float side : {-1.f, 1.f}) {
+                    for (int k = 0; k < 4; ++k) {  // wings of metal
+                        Vec const from {side * 44, 22.f - k * 15}, to {side * (90.f - k * 7), 10.f - k * 21};
+                        g.stroke(from, to, 17, Role::Line, z, k, 0), g.stroke(from, to, 10, k % 2 ? Role::Detail : Role::Fill, z, k + 1, 0);
+                    }
+                    spike(side * 34, 44, 28, 34, true, Role::Line, 5), spike(side * 34, 44, 17, 24, true, Role::Detail, 6);
+                    for (int k = -1; k <= 1; ++k) g.stroke({side * 22, -62}, {side * 22 + k * 9.f, -78}, 5, Role::Line, z, 4, 0);
+                }
+                oval({0, -8}, 106, 124, Role::Line, 6), oval({0, -8}, 97, 115, Role::Fill, 7);
+                for (int row = 0; row < 3; ++row) for (int i = 0; i < 4 - row; ++i) oval({(i - (3 - row) / 2.f) * 18, -24.f - row * 13}, 15, 12, Role::Detail, 8);  // plates
+                for (float side : {-1.f, 1.f}) {
+                    for (int i = 0; i < 8; ++i) g.stroke({side * eye.x + std::cos(i * kPi / 4) * 15, eye.y + std::sin(i * kPi / 4) * 15}, {side * eye.x + std::cos(i * kPi / 4) * 26, eye.y + std::sin(i * kPi / 4) * 26}, 7, Role::Line, z, 9, 0);
+                    oval({side * eye.x, eye.y}, 42, 42, Role::Line, 10), oval({side * eye.x, eye.y}, 35, 35, Role::Detail, 11);
+                }
+                eyes(eye.x, eye.y, 22);
+                spike(0, -14, 19, 24, false, Role::Line, 24), spike(0, -8, 10, 14, false, Role::Accent, 25);
+                break;
+            case Kind::Ghost: {
+                glow(260);
+                constexpr float u = 10;
+                constexpr std::array<float, 12> half {2, 4, 5, 6, 6, 7, 7, 7, 7, 7, 7, 7};
+                for (int i = 0; i < 12; ++i) {  // made of large pixels
+                    float const y = 66.f - i * u;
+                    g.rect(-half[i] * u - 6, y - 6, half[i] * u + 6, y + u + 6, Role::Line, z, 1, 0), g.rect(-half[i] * u, y, half[i] * u, y + u + 0.2f, Role::Fill, z, 2, 0);
+                }
+                for (int i = 0; i < 4; ++i) g.rect(-70.f + i * 40, -66, -50.f + i * 40, -43, Role::Line, z, 1, 0), g.rect(-65.f + i * 40, -61, -55.f + i * 40, -43, Role::Fill, z, 2, 0);
+                g.rect(-60, 6, -50, 36, Role::Detail, z, 3, 0), g.rect(-50, 36, -40, 46, Role::Detail, z, 3, 0);
+                for (float side : {-1.f, 1.f}) {
+                    g.rect(side * eye.x - 16, eye.y - 18, side * eye.x + 16, eye.y + 18, Role::Line, z, 20, 0), g.rect(side * eye.x - 12, eye.y - 14, side * eye.x + 12, eye.y + 14, Role::Accent, z, 21, 0);
+                    g.rect(side * eye.x - 12, eye.y - 8, side * eye.x, eye.y + 4, Role::Line, z, 22, 0), g.stroke({side * 10, eye.y + 14}, {side * 44, eye.y + 26}, 8, Role::Line, z, 23, 0);
+                }
+                for (int i = -2; i <= 2; ++i) g.rect(i * 10.f - 5, i % 2 ? -28.f : -20.f, i * 10.f + 5, i % 2 ? -18.f : -10.f, Role::Line, z, 20, 0);
+                break;
+            }
+            case Kind::Slime:
+                glow(270);
+                for (float side : {-1.f, 1.f}) g.stroke({side * 46, -14}, {side * 80, 8}, 22, Role::Line, z, 0, 0), g.stroke({side * 46, -14}, {side * 80, 8}, 14, Role::Fill, z, 3, 0), oval({side * 82, 10}, 31, 31, Role::Line, 0), oval({side * 82, 10}, 22, 22, Role::Fill, 3);
+                for (auto [x, y, w, h] : {std::array {0.f, 12.f, 112.f, 104.f}, {0.f, -38.f, 152.f, 62.f}, {-34.f, -56.f, 58.f, 36.f}, {38.f, -58.f, 52.f, 32.f}}) oval({x, y}, w + 9, h + 9, Role::Line, 1), oval({x, y}, w, h, Role::Fill, 2);
+                for (auto [x, y, size] : {std::array {-32.f, 46.f, 15.f}, {36.f, 36.f, 10.f}, {52.f, -34.f, 15.f}, {-54.f, -42.f, 12.f}, {16.f, 56.f, 8.f}}) oval({x, y}, size, size, Role::Detail, 5);
+                for (int k = -1; k <= 1; ++k) spike(k * 18.f, 60.f - std::abs(k) * 4, 17, k ? 18.f : 27.f, true, Role::Line, 5), spike(k * 18.f, 60.f - std::abs(k) * 4, 10, k ? 12.f : 19.f, true, Role::Light, 6);  // a crown
+                eyes(eye.x, eye.y, 28);
+                oval({0, -24}, 52, 26, Role::Line, 20), oval({0, -30}, 30, 10, Role::Light, 21);
+                for (float side : {-1.f, 1.f}) spike(side * 15, -23, 9, 10, false, Role::Accent, 22);
+                break;
+            case Kind::Cloud:
+                glow(280);
+                for (auto [x, y] : {std::pair {-42.f, -38.f}, {4.f, -44.f}, {46.f, -38.f}}) for (auto [w, role, o] : {std::tuple {13.f, Role::Line, 0}, {7.f, Role::Accent, 1}}) g.stroke({x, y}, {x - 12, y - 20}, w, role, z, o, 0), g.stroke({x - 14, y - 18}, {x + 4, y - 22}, w * 0.8f, role, z, o, 0), g.stroke({x + 3, y - 20}, {x - 8, y - 42}, w * 0.8f, role, z, o, 0);
+                for (float extra : {9.f, 0.f}) for (auto [x, y, size] : {std::array {-56.f, -8.f, 62.f}, {56.f, -8.f, 62.f}, {-30.f, 26.f, 74.f}, {32.f, 28.f, 68.f}, {0.f, 40.f, 70.f}, {0.f, -12.f, 92.f}, {-30.f, -24.f, 56.f}, {30.f, -24.f, 56.f}}) oval({x, y}, size + extra, size + extra, extra > 0 ? Role::Line : Role::Fill, extra > 0 ? 2 : 3);
+                for (auto [x, y, size] : {std::array {-36.f, 40.f, 34.f}, {8.f, 56.f, 28.f}, {46.f, 36.f, 24.f}}) oval({x, y}, size, size * 0.8f, Role::Detail, 4);
+                eyes(eye.x, eye.y, 28);
+                g.rect(-25, -36, 25, -18, Role::Line, z, 20, 0);
+                for (int i = -2; i <= 2; ++i) spike(i * 10.f, -29, 9, 10, false, Role::Accent, 21);
+                break;
+            case Kind::Angel:
+                glow(300), glow(180);
+                for (float side : {-1.f, 1.f}) for (int k = 0; k < 4; ++k) {  // wings
+                    float const a = (44.f - k * 24) * kPi / 180, l = 66.f - k * 8;
+                    Vec const from {side * 34, 6}, to {side * (34 + std::cos(a) * l), 6 + std::sin(a) * l};
+                    g.stroke(from, to, 21, Role::Line, z, 0, 0), oval(to, 21, 21, Role::Line, 0), g.stroke(from, to, 13, k % 2 ? Role::Detail : Role::Fill, z, 1, 0), oval(to, 13, 13, k % 2 ? Role::Detail : Role::Fill, 1);
+                }
+                for (int i = 0; i < 12; ++i) g.stroke({std::cos(i * kPi / 6) * 48, std::sin(i * kPi / 6) * 48}, {std::cos(i * kPi / 6) * 70, std::sin(i * kPi / 6) * 70}, i % 2 ? 9.f : 14.f, Role::Detail, z, 2, 0);
+                oval({0, 0}, 108, 108, Role::Line, 3), oval({0, 0}, 99, 99, Role::Fill, 4), oval({0, 0}, 80, 80, Role::Detail, 5), oval({0, 0}, 74, 74, Role::Fill, 6);
+                oval({0, 78}, 76, 22, Role::Line, 2), oval({0, 78}, 67, 14, Role::Detail, 3), oval({0, 78}, 48, 6, Role::Line, 4);  // the halo
+                eyes(eye.x, eye.y, 25);
+                g.stroke({-15, -21}, {0, -17}, 5, Role::Line, z, 20, 0), g.stroke({15, -21}, {0, -17}, 5, Role::Line, z, 20, 0);
+                break;
+            case Kind::Clown:
+                glow(260);
+                for (float side : {-1.f, 1.f}) for (auto [x, y, size] : {std::array {58.f, 22.f, 46.f}, {66.f, -8.f, 40.f}, {50.f, 46.f, 34.f}}) oval({side * x, y}, size + 8, size + 8, Role::Line, 0), oval({side * x, y}, size, size, Role::Light, 1);  // hair
+                oval({0, 0}, 114, 118, Role::Line, 2), oval({0, 0}, 105, 109, Role::Fill, 3);
+                g.rect(-30, 50, 30, 58, Role::Line, z, 8, 0), spike(0, 54, 54, 48, true, Role::Line, 6), spike(0, 57, 40, 37, true, Role::Detail, 7), oval({0, 100}, 17, 17, Role::Line, 7), oval({0, 100}, 11, 11, Role::Accent, 8);
+                for (float side : {-1.f, 1.f}) spike(side * eye.x, eye.y + 2, 17, 32, true, Role::Detail, 5), spike(side * eye.x, eye.y - 26, 17, 24, false, Role::Detail, 5), oval({side * 36, -20}, 19, 19, Role::Detail, 5);
+                eyes(eye.x, eye.y, 25);
+                for (int i = -2; i < 2; ++i) g.stroke({i * 16.f, -38 + i * i * 4.5f}, {(i + 1) * 16.f, -38 + (i + 1) * (i + 1) * 4.5f}, 14, Role::Line, z, 20, 0), g.stroke({i * 14.f, -36 + i * i * 4.f}, {(i + 1) * 14.f, -36 + (i + 1) * (i + 1) * 4.f}, 6, Role::Accent, z, 21, 0);
+                oval({0, -6}, 29, 29, Role::Line, 24), oval({0, -6}, 22, 22, Role::Light, 25);
                 break;
             case Kind::Count: break;
             case Kind::Machine:

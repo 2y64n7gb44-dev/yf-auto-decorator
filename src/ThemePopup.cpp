@@ -7,7 +7,7 @@ using namespace geode::prelude;
 
 namespace yfad {
     bool themeAllowed(int style) {
-        return style < kNewStyles || online::allowed(style < kCommunityStyles ? online::Feature::Themes : online::Feature::CommunityThemes);
+        return style < kNewStyles || online::allowed(style < kCommunityStyles ? online::Feature::Themes : style < kMoreStyles ? online::Feature::CommunityThemes : online::Feature::MoreThemes);
     }
 
     CCNode* themePicture(Palette const& palette, CCSize size) {
@@ -63,13 +63,30 @@ namespace yfad {
         input->setPosition({220, 234});
         input->setScale(0.85f);
         input->setID("search");
-        input->setCallback([this](std::string const& value) { this->search(value); });
+        input->setCallback([this](std::string const& value) { m_page = 0, m_wanted = value, this->search(value); });
         m_mainLayer->addChild(input);
         m_grid = CCMenu::create();
         m_grid->setPosition({0, 0});
         m_grid->setContentSize({440, 272});
         m_grid->setID("themes");
         m_mainLayer->addChild(m_grid);
+        for (int step : {-1, 1}) {
+            auto sprite = CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png");
+            sprite->setFlipX(step > 0);
+            sprite->setScale(0.7f);
+            m_arrows[step > 0] = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(ThemePopup::onPage));
+            m_arrows[step > 0]->setTag(step);
+            m_arrows[step > 0]->setID(step > 0 ? "next-page" : "previous-page");
+        }
+        auto arrows = CCMenu::create();
+        arrows->setPosition({0, 0});
+        m_arrows[0]->setPosition({52, 234}), m_arrows[1]->setPosition({388, 234});
+        arrows->addChild(m_arrows[0]), arrows->addChild(m_arrows[1]);
+        m_mainLayer->addChild(arrows);
+        m_pages = CCLabelBMFont::create("", "bigFont.fnt");
+        m_pages->setScale(0.35f);
+        m_pages->setPosition({358, 234});
+        m_mainLayer->addChild(m_pages);
         m_empty = CCLabelBMFont::create("No theme found", "bigFont.fnt");
         m_empty->setScale(0.45f);
         m_empty->setPosition({220, 130});
@@ -79,6 +96,11 @@ namespace yfad {
             about->limitLabelWidth(400, 0.55f, 0.1f);
             about->setPosition({220, 13});
             m_mainLayer->addChild(about);
+        }
+        if (m_options.current >= 0) {  // start at the page with the theme that is on now
+            int before = m_options.none.empty() ? 0 : 1;
+            for (int i = 0; i < m_options.current; ++i) before += themeAllowed(i);
+            m_page = before / 20;
         }
         this->search("");
         return true;
@@ -93,11 +115,14 @@ namespace yfad {
         std::string wanted = lower(value);
         string::trimIP(wanted);
         m_grid->removeAllChildren();
-        int shown = 0;
+        constexpr int kOnPage = 20;
+        int found = 0;
         for (int i = m_options.none.empty() ? 0 : -1; i < kBuiltinStyles; ++i) {
             if (i >= 0 && !themeAllowed(i)) continue;
             std::string const name = i < 0 ? m_options.none : builtinStyles()[i].name;
             if (lower(name + " " + (i < 0 ? "" : builtinStyles()[i].description)).find(wanted) == std::string::npos) continue;
+            int const shown = found++ - m_page * kOnPage;
+            if (shown < 0 || shown >= kOnPage) continue;
             auto card = CCSprite::create();
             card->setContentSize({kW - 4, kH - 4});
             auto back = NineSlice::create("square02b_001.png");
@@ -121,9 +146,18 @@ namespace yfad {
             button->setID(fmt::format("style-{}", i));
             button->setPosition({56.f + (shown % 5) * kW, 193.f - (shown / 5) * kH});
             m_grid->addChild(button);
-            ++shown;
         }
-        m_empty->setVisible(!shown);
+        m_empty->setVisible(!found);
+        int const pages = (found + kOnPage - 1) / kOnPage;
+        m_arrows[0]->setVisible(m_page > 0);
+        m_arrows[1]->setVisible(m_page + 1 < pages);
+        m_pages->setVisible(pages > 1);
+        m_pages->setString(fmt::format("{}/{}", m_page + 1, pages).c_str());
+    }
+
+    void ThemePopup::onPage(CCObject* sender) {
+        m_page += sender->getTag();
+        this->search(m_wanted);
     }
 
     void ThemePopup::onTheme(CCObject* sender) {

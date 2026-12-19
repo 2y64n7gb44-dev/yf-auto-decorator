@@ -161,6 +161,12 @@ namespace {
                 },
                 [this] {
                     devScreenshot("deco_themes");
+                    press(find("yf.auto-decorator/theme-popup"), "next-page");
+                    later(0.3f);
+                },
+                [this] {
+                    devScreenshot("deco_themes2");
+                    check(find("yf.auto-decorator/theme-popup")->getChildByIDRecursive("style-30"), "the last theme is on the second page");
                     auto popup = find("yf.auto-decorator/theme-popup");
                     auto input = popup ? typeinfo_cast<TextInput*>(popup->getChildByIDRecursive("search")) : nullptr;
                     check(input, "there is a field to search");

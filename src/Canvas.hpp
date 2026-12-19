@@ -7,7 +7,7 @@
 
 namespace yfad {
     constexpr float kPi = 3.14159265f;
-    constexpr int kBlock = 211, kSlope = 693, kSlopeWide = 694, kDisc = 3637, kRing = 3636, kText = 914;
+    constexpr int kBlock = 211, kSlope = 693, kSlopeWide = 694, kDisc = 3637, kRing = 3636;
     constexpr int kGradient = 503, kGradientCorner = 504, kGradientTall = 1011;
     constexpr int kOrbS = 1887, kOrbM = 1886, kOrbL = 1888;
     /// While playing, the game stops drawing an object once its centre is 100-200 units off screen,
@@ -70,14 +70,6 @@ namespace yfad {
         }
         Placement& orb(Vec p, float diameter, Role role, int8_t z, int order, uint8_t priority) {
             return put(kOrbL, p, diameter / 60, diameter / 60, role, z, order, priority);
-        }
-
-        /// Words, with their middle at p
-        Placement& words(char const* text, Vec p, float scale, float rot, Role role, int8_t z, int order, uint8_t priority) {
-            auto& o = put(kText, p, scale, scale, role, z, order, priority);
-            o.rot = rot;
-            o.text = text;
-            return o;
         }
 
         /// A heart of square pixels

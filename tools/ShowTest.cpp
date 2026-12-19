@@ -170,7 +170,7 @@ namespace {
                 then(1.5f, [this] { press("generate"); m_hold = true; m_waited = 0; this->waitBuilt(0); });
                 then(0.1f, [this] { devRecordStop(); });
                 film("space");
-                for (auto [style, name] : {std::pair {19, "circles"}, {20, "fantasy"}}) { theme(style); generate(); film(name); }
+                for (int style = 20; style < kBuiltinStyles; ++style) { theme(style); generate(); film(builtinStyles()[style].key); }
                 theme(15);
                 then(0.6f, [this] { devRecordStart(devOut() + "/deco_remove", 30 * 8); });
                 then(1.f, [this] { press("remove"); });
@@ -185,6 +185,42 @@ namespace {
                 theme(4); generate(); film("neon");
                 then(0.5f, [this] { devRecordStart(devOut() + "/deco_play", 30 * 20); this->play(); });
                 then(40.f, [this] { this->finish(); });
+                later(1.f);
+                return;
+            }
+            if (m_kind == "colors") {
+                // What the sky and the ground are coloured like after every step
+                auto tell = [](std::string what) {
+                    auto manager = LevelEditorLayer::get()->m_levelSettings->m_effectManager;
+                    std::string line = what;
+                    for (int id : {1000, 1001, 1009}) {
+                        auto a = manager->getColorAction(id);
+                        line += a ? fmt::format("  {}: {},{},{}", id, a->m_fromColor.r, a->m_fromColor.g, a->m_fromColor.b) : fmt::format("  {}: none", id);
+                    }
+                    std::ofstream(devOut() + "/colors.txt", std::ios::app) << line << std::endl;
+                };
+                auto generate = [this, tell](int style) {
+                    then(0.5f, [this, style] {
+                        closeTop();
+                        currentConfig().style = style, currentConfig().custom = false, currentConfig().palette = builtinStyles()[style].palette;
+                        DecoratorPopup::open(LevelEditorLayer::get());
+                    });
+                    then(0.4f, [this] { press("generate"); m_hold = true; m_waited = 0; this->waitBuilt(0); });
+                    then(0.2f, [tell, style] { tell("after " + builtinStyles()[style].name); });
+                };
+                auto remove = [this, tell] {
+                    then(0.4f, [this] { closeTop(); });
+                    then(0.4f, [tell] { editor::removeGenerated(LevelEditorLayer::get()); tell("after remove"); });
+                };
+                then(3.f, [tell] { std::ofstream(devOut() + "/colors.txt") << ""; tell("new level"); buildOptions().decorate = false; });
+                then(0.5f, [this] { DecoratorPopup::open(LevelEditorLayer::get()); });
+                then(1.f, [this] { press("build-level"); });
+                then(1.f, [this] { press("difficulty-4"); });
+                then(0.3f, [this] { m_hold = true; this->waitBuilt(0); });
+                then(0.2f, [tell] { tell("built"); });
+                generate(8); remove();
+                generate(8); generate(13); generate(6); remove();
+                then(0.2f, [this] { this->finish(); });
                 later(1.f);
                 return;
             }

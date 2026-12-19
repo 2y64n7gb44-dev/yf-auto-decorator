@@ -20,6 +20,16 @@ namespace {
         Case {"modern", Difficulty::HardDemon, BossMode::Whole, 7, 14},
         Case {"nine-circles", Difficulty::Hard, BossMode::Whole, 8, 8},
         Case {"final-fantasy", Difficulty::Hard, BossMode::Whole, 9, 3},
+        Case {"jungle", Difficulty::Easy, BossMode::Whole, 20, 0},
+        Case {"castle", Difficulty::Easy, BossMode::Whole, 21, 1},
+        Case {"crystal-cave", Difficulty::Easy, BossMode::Whole, 22, 2},
+        Case {"sakura", Difficulty::Easy, BossMode::Whole, 23, 3},
+        Case {"steampunk", Difficulty::Easy, BossMode::Whole, 24, 4},
+        Case {"arcade", Difficulty::Easy, BossMode::Whole, 25, 5},
+        Case {"toxic", Difficulty::Easy, BossMode::Whole, 26, 6},
+        Case {"storm", Difficulty::Easy, BossMode::Whole, 27, 7},
+        Case {"cloud-kingdom", Difficulty::Easy, BossMode::Whole, 28, 8},
+        Case {"circus", Difficulty::Easy, BossMode::Whole, 29, 9},
     };
     class BossTest : public CCNode {
         std::ofstream m_out;

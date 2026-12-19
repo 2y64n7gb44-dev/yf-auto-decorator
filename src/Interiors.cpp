@@ -1,4 +1,6 @@
 #include "Interiors.hpp"
+#include <algorithm>
+#include <cmath>
 
 namespace yfad {
 namespace {
@@ -291,7 +293,6 @@ namespace {
         }
     }
 
-    /// Calm surface: one thin inset line and a field of dots
     /// A line through the middle of every row, with a cross in every cell
     void rails(Pen& p, Rng rng) {
         int const gold = p.h >= 85 ? 1 + rng.below(static_cast<int>(p.h / 30) - 2 > 0 ? static_cast<int>(p.h / 30) - 2 : 1) : -1;
@@ -318,6 +319,172 @@ namespace {
         }
     }
 
+    /// Old masonry: stones of every length, some of them missing or overgrown
+    void stones(Pen& p, Rng& rng, float density) {
+        for (float y = 1.5f; y + 9 < p.h;) {
+            float const high = std::min(rng.range(12, 19), p.h - 1.5f - y);
+            for (float x = 1.5f; x < p.reach();) {
+                float x0 = x, x1 = std::min(x + rng.range(15, 38), p.w - 1.5f);
+                float const pick = rng.unit();
+                x = x1 + 1.6f;
+                if (p.symmetric() && x1 > p.reach()) x1 = p.w - x0;
+                if (pick > 0.72f + 0.3f * density || x1 - x0 < 4) continue;
+                p.rect(x0, y, x1, y + high - 1.6f, Role::Tile, 10);
+                p.rect(x0, y + high - 3, x1, y + high - 1.6f, Role::Shine, 12, 3), p.rect(x0, y, x1, y + 1.8f, Role::Shade, 12, 3);
+                if (pick < 0.16f) p.rect(x0, y, x1, y + high - 1.6f, Role::Shade, 11, 3);
+                else if (pick < 0.3f) p.disc((x0 + x1) / 2 - 3, y + high * 0.45f, 3, Role::Shade, 12, 4);
+                else if (pick > 0.62f) p.rect(x0 + 2, y + high - 4, x0 + 2 + (x1 - x0) * 0.5f, y + high - 1.6f, Role::Detail, 13, 3);  // moss
+            }
+            y += high;
+        }
+    }
+
+    /// Cut stones that light up inside the rock
+    void gems(Pen& p, float detail, float glow, Rng& rng) {
+        int const n = std::max(1, static_cast<int>(p.reach() * p.h / 2400 * (0.4f + detail)));
+        for (int i = 0; i < std::min(n, 120); ++i) {
+            float const w = rng.range(5, 10), up = w * rng.range(1.2f, 1.9f), down = w * 0.8f, x = rng.range(w + 3, std::max(w + 4, p.reach() - w)), y = rng.range(down + 3, std::max(down + 4, p.h - up - 3));
+            if (x + w > p.w - 2 || y + up > p.h - 2) continue;
+            Role const colour = rng.chance(0.4f) ? Role::Line : Role::Detail;
+            p.triangle(x - w, y, w, up, false, false, colour, 12), p.triangle(x, y, w, up, true, false, colour, 12), p.triangle(x, y, w, up, true, false, Role::Shade, 13, 3);
+            p.triangle(x - w, y - down, w, down, false, true, colour, 12), p.triangle(x, y - down, w, down, true, true, colour, 12), p.triangle(x - w, y - down, w, down, false, true, Role::Shade, 13, 3);
+            if (glow > 0.2f && i % 2 == 0) p.light(x, y, 38, Role::Glow);
+        }
+    }
+
+    /// Wheels that fit into each other, behind a row of rivets
+    void gears(Pen& p, float detail, Rng& rng) {
+        int const n = std::max(1, static_cast<int>(p.reach() * p.h / 3800 * (0.5f + detail)));
+        std::vector<std::array<float, 3>> placed;
+        for (int i = 0; i < std::min(n * 4, 160) && static_cast<int>(placed.size()) < n; ++i) {
+            float const size = std::min(rng.range(24, 60), std::min(p.w, p.h) - 10), half = size * 0.56f;
+            float const x = rng.range(half + 2, std::max(half + 3, p.reach() - half * 0.4f)), y = rng.range(half + 2, std::max(half + 3, p.h - half - 2)), turn = rng.range(0, 45);
+            if (x + half > p.w || y + half > p.h) continue;
+            if (p.symmetric() && x + half > p.reach()) continue;
+            if (std::any_of(placed.begin(), placed.end(), [&](auto const& o) { return std::hypot(o[0] - x, o[1] - y) < o[2] + half * 0.9f; })) continue;
+            placed.push_back({x, y, half});
+            int const order = 10;
+            for (int k = 0; k < 4; ++k) {  // one bar is two teeth
+                float const a = (turn + k * 45) * 3.14159265f / 180, c = std::cos(a) * half, s = std::sin(a) * half;
+                p.stroke({x - c, y - s}, {x + c, y + s}, size * 0.16f, Role::Detail, order);
+            }
+            p.disc(x, y, size * 0.86f, Role::Detail, order + 1, 2), p.disc(x, y, size * 0.6f, Role::Fill, order + 2, 2), p.disc(x, y, size * 0.5f, Role::Tile, order + 3, 2), p.disc(x, y, size * 0.2f, Role::Line, order + 4, 3), p.disc(x, y, size * 0.1f, Role::Fill, order + 5, 3);
+        }
+        for (float x = 9; x < p.reach() + 1; x += 15) for (float y : {6.f, p.h - 6}) p.disc(x, y, 2.6f, Role::Tile, 15, 4);
+    }
+
+    /// Squares like on an old screen; there are more of them near the ground
+    void pixelRain(Pen& p, float density, Rng& rng) {
+        constexpr float u = 7.5f;
+        for (float y = u / 2; y + u < p.h; y += u) {
+            float const chance = (0.1f + 0.5f * std::pow(1 - y / p.h, 1.6f)) * (0.4f + 0.6f * density);
+            for (float x = u / 2; x < p.reach() - 1; x += u) {
+                int n = 0;
+                while (n < 4 && rng.chance(chance)) ++n;
+                if (!n) continue;
+                float const x1 = std::min(x + n * u, p.symmetric() ? p.reach() : p.w - u / 2);
+                p.rect(x + 0.5f, y + 0.5f, x1 - 0.5f, y + u - 0.5f, rng.chance(0.14f) ? Role::Detail : Role::Tile, 10, rng.chance(0.5f) ? 2 : 3);
+                x = x1;
+            }
+        }
+    }
+
+    /// Something boils in the lower half
+    void bubbles(Pen& p, float glow, Rng& rng) {
+        float const level = p.h * rng.range(0.3f, 0.5f);
+        p.rect(0, 0, p.w, level, Role::Tile, 9);
+        for (float x = 8; x < p.reach() + 4; x += 13) p.disc(x, level, rng.range(9, 17), Role::Tile, 9, 2);
+        p.rect(0, level - 3, p.w, level - 1.6f, Role::Shine, 12, 3);
+        int const n = static_cast<int>(p.reach() * p.h / 520);
+        for (int i = 0; i < std::min(n, 160); ++i) {
+            float const size = rng.range(3, 11), x = rng.range(size, std::max(size + 1, p.reach() - size / 2)), y = rng.range(size, std::max(size + 1, p.h - size));
+            if (y + size > p.h || x + size > p.w) continue;
+            p.draw([&](Canvas& c) { c.ring({x, y}, size, Role::Detail, ZT1, 12, 2); });
+            if (size > 6) p.disc(x - size * 0.16f, y + size * 0.18f, size * 0.24f, Role::Line, 13, 3);
+        }
+        if (glow > 0.2f) p.light(p.w / 2, level * 0.5f, std::min({p.w, p.h, 150.f}), Role::Glow, 2);
+    }
+
+    /// Wooden planks with grain and nails between two beams
+    void planks(Pen& p, float detail, Rng& rng) {
+        int const n = std::max(2, static_cast<int>(std::lround(p.w / 15)));
+        float const w = p.w / n;
+        for (int i = 0; i < (p.symmetric() ? (n + 1) / 2 : n); ++i) {
+            float const x = i * w;
+            p.rect(x + 0.7f, 0, x + w - 0.7f, p.h, Role::Tile, 10);
+            p.rect(x + 0.7f, 0, x + 2, p.h, Role::Shine, 11, 3);
+            if (rng.chance(0.4f)) p.rect(x + 0.7f, 0, x + w - 0.7f, p.h, Role::Shade, 11, 3);
+            if (detail < 0.2f) continue;
+            float const y = rng.range(12, std::max(13.f, p.h - 30)), long_ = rng.range(10, 26);
+            p.rect(x + w * 0.45f, y, x + w * 0.45f + 0.9f, y + long_, Role::Shade, 12, 3), p.disc(x + w * 0.45f, y - 3, 3.4f, Role::Shade, 12, 4);
+        }
+        if (p.h < 50) return;
+        for (float y : {p.h * 0.13f, p.h * 0.87f - 7}) {
+            p.rect(0, y, p.w, y + 7, Role::Fill, 13), p.rect(0, y + 5.4f, p.w, y + 6.6f, Role::Detail, 14, 3);
+            for (float x = w / 2; x < p.reach() + 1; x += w) p.disc(x, y + 3, 2.2f, Role::Line, 14, 3);
+        }
+    }
+
+    /// Diamonds in two colours with a button where they meet
+    void diamonds(Pen& p, float detail) {
+        int const nx = std::max(1, static_cast<int>(std::lround(p.w / 30))), ny = std::max(1, static_cast<int>(std::lround(p.h / 30)));
+        float const sx = p.w / nx, sy = p.h / ny, side = std::min(sx, sy) * 0.66f;
+        for (int y = 0; y < ny; ++y) for (int x = 0; x < (p.symmetric() ? (nx + 1) / 2 : nx); ++x) {
+            float const cx = (x + 0.5f) * sx, cy = (y + 0.5f) * sy;
+            auto tilted = [&](float size, Role role, int order, uint8_t priority) { p.draw([&](Canvas& c) { c.put(kBlock, {cx, cy}, size / 30, size / 30, role, ZT1, order, priority).rot = 45; }); };
+            tilted(side, (x + y) % 2 ? Role::Detail : Role::Tile, 10, 2);
+            if (detail > 0.3f) tilted(side * 0.62f, Role::Fill, 11, 3), tilted(side * 0.4f, (x + y) % 2 ? Role::Tile : Role::Detail, 12, 3);
+            if (x && y) p.disc(x * sx, y * sy, 4, Role::Line, 12, 3);
+        }
+    }
+
+    /// Lightning that is caught in the block
+    void bolts(Pen& p, float detail, float glow, Rng& rng) {
+        for (float y = 10; y < p.h - 12; y += rng.range(17, 30)) p.rect(5, y, p.w - 5, y + rng.range(5, 11), Role::Tile, 9, 3);  // clouds of rain
+        int const n = std::max(1, static_cast<int>(p.reach() / 70 * (0.6f + detail)));
+        for (int i = 0; i < std::min(n, 12); ++i) {
+            float const step = std::max(9.f, p.h / 6);
+            Vec v {p.reach() * (i + rng.range(0.25f, 0.75f)) / n, p.h - 4};
+            for (int k = 0; v.y - step > 4; ++k) {
+                Vec const q {v.x + (k % 2 ? -1.f : 1.f) * rng.range(5, 13), v.y - step * (k % 2 ? 0.6f : 1.1f)};
+                if (!p.inside(q, 4) || (p.symmetric() && q.x > p.reach() - 1)) break;
+                p.stroke(v, q, 4.2f, Role::Detail, 11), p.stroke(v, q, 1.7f, Role::Line, 12);
+                if (k == 2 && glow > 0.2f) p.light(q.x, q.y, 46, Role::Glow);
+                v = q;
+            }
+        }
+    }
+
+    /// Soft round clouds, piled up from the ground
+    void cloudy(Pen& p, Rng& rng) {
+        for (int row = 0; row < 3; ++row) {
+            float const y = p.h * (0.16f + row * 0.28f);
+            for (float x = rng.range(12, 30); x < p.reach() + 4; x += rng.range(20, 34) + row * 14) {
+                float const size = std::min(rng.range(20, 38), 2 * std::min(y, p.h - y) - 2);
+                p.disc(x, y, size, Role::Tile, 10 + row % 2, 2), p.disc(x - size * 0.1f, y + size * 0.12f, size * 0.6f, Role::Shine, 12, 3);
+            }
+        }
+    }
+
+    /// What every large block gets: small corners, and light that falls across it
+    void finish(Pen& p, Interior design, float detail, Rng rng) {
+        if (detail < 0.35f) return;
+        bool const calm = design == Interior::Plain || design == Interior::Tiles || design == Interior::Facets || design == Interior::Cracks || design == Interior::Hearts || design == Interior::Clouds || design == Interior::Gems;
+        if (calm) for (bool top : {false, true}) {
+            float const y = top ? p.h - 8.6f : 7.4f, length = std::min(13.f, p.w * 0.2f);
+            p.rect(7.4f, y, 7.4f + length, y + 1.2f, Role::Detail, 16, 3), p.rect(7.4f, top ? p.h - 7.4f - length : 7.4f, 8.6f, top ? p.h - 7.4f : 7.4f + length, Role::Detail, 16, 3);
+            p.disc(11.6f, top ? p.h - 11.6f : 11.6f, 2.4f, Role::Line, 16, 4);
+            if (!p.symmetric()) p.rect(p.w - 7.4f - length, y, p.w - 7.4f, y + 1.2f, Role::Detail, 16, 3), p.rect(p.w - 8.6f, top ? p.h - 7.4f - length : 7.4f, p.w - 7.4f, top ? p.h - 7.4f : 7.4f + length, Role::Detail, 16, 3);
+        }
+        if (design == Interior::Soil || design == Interior::Stones || design == Interior::Bricks) return;
+        float const slant = (p.h - 18) * 0.5f;
+        for (float x = rng.range(10, 60); x + slant < p.reach() - 10; x += rng.range(110, 240)) {
+            p.stroke({x, 9}, {x + slant, p.h - 9}, 9, Role::Shine, 16, 3);
+            if (x + slant + 12 < p.reach() - 10) p.stroke({x + 12, 9}, {x + slant + 12, p.h - 9}, 3, Role::Shine, 16, 4);
+        }
+    }
+
+    /// Calm surface: one thin inset line and a field of dots
     void lattice(Pen& p, float detail, Rng& rng) {
         if (std::min(p.w, p.h) > 34) p.frame(7, 7, p.w - 7, p.h - 7, 1, Role::Tile, 10);
         if (detail < 0.2f || p.h < 44) return;
@@ -334,13 +501,22 @@ namespace {
     void drawInterior(Canvas& canvas, Box const& box, Interior design, float detail, float density, float glow, Rng rng) {
         Pen p(canvas, box);
         if (detail <= 0.01f) return;
-        if (std::min(p.w, p.h) < 45 && design != Interior::Bricks && design != Interior::Facets && design != Interior::Stripes) {
+        if (std::min(p.w, p.h) < 45 && design != Interior::Bricks && design != Interior::Facets && design != Interior::Stripes && design != Interior::Stones && design != Interior::Pixels && design != Interior::Diamonds) {
             // A single row or column: one long inset panel reads better than a tiny pattern.
             if (design != Interior::Soil && design != Interior::Cracks) {
                 p.rect(6, 6, p.w - 6, p.h - 6, Role::Tile, 10);
-                p.rect(6, p.h - 7.2f, p.w - 6, p.h - 6, Role::Shine, 12, 3);
-                if (p.w > 50) for (float x = 13; x < p.reach() + 1; x += 30) p.disc(x, p.h / 2, 4, Role::Detail, 13);
-                else if (p.h <= 45 && p.w <= 45) p.disc(p.w / 2, p.h / 2, 7, Role::Detail, 13);
+                p.rect(6, p.h - 7.2f, p.w - 6, p.h - 6, Role::Shine, 12, 3), p.rect(6, 6, p.w - 6, 7.8f, Role::Shade, 12, 3);
+                float const mid = p.h / 2;
+                // Every design has a small drawing of its own
+                if (p.w > 50) for (float x = 15; x < p.reach() + 1; x += 30) switch (static_cast<int>(design) % 5) {
+                    case 0: p.disc(x, mid, 4, Role::Detail, 13); break;
+                    case 1: p.rect(x - 6, mid - 1.2f, x + 6, mid + 1.2f, Role::Detail, 13), p.disc(x, mid, 4.4f, Role::Line, 14); break;
+                    case 2: p.draw([&](Canvas& c) { c.put(kBlock, {x, mid}, 0.26f, 0.26f, Role::Detail, ZT1, 13, 3).rot = 45; }), p.disc(x, mid, 2.6f, Role::Fill, 14); break;
+                    case 3: for (float k : {-4.5f, 0.f, 4.5f}) p.rect(x + k - 1, mid - 4, x + k + 1, mid + 4, Role::Detail, 13, 3); break;
+                    default: p.disc(x, mid, 7, Role::Detail, 13), p.disc(x, mid, 4, Role::Fill, 14), p.rect(x + 9, mid - 0.7f, x + 21, mid + 0.7f, Role::Detail, 13);
+                }
+                else if (p.h <= 45 && p.w <= 45) p.disc(p.w / 2, mid, 8, Role::Detail, 13), p.disc(p.w / 2, mid, 4.5f, Role::Fill, 14), p.disc(p.w / 2, mid, 2, Role::Line, 15);
+                else if (p.h > 50) for (float y = 15; y < p.h - 8; y += 30) p.rect(p.w / 2 - 1, y - 5, p.w / 2 + 1, y + 5, Role::Detail, 13), p.disc(p.w / 2, y, 4.4f, Role::Line, 14);
                 return;
             }
         }
@@ -357,9 +533,19 @@ namespace {
             case Interior::Lattice: lattice(p, detail, rng); break;
             case Interior::Rails: rails(p, rng); break;
             case Interior::Hearts: hearts(p, detail, rng); break;
+            case Interior::Stones: stones(p, rng, density); break;
+            case Interior::Gems: facets(p, rng, density * 0.5f), gems(p, detail, glow, rng); break;
+            case Interior::Gears: gears(p, detail, rng); break;
+            case Interior::Pixels: pixelRain(p, density, rng); break;
+            case Interior::Bubbles: bubbles(p, glow, rng); break;
+            case Interior::Planks: planks(p, detail, rng); break;
+            case Interior::Diamonds: diamonds(p, detail); break;
+            case Interior::Bolts: bolts(p, detail, glow, rng); break;
+            case Interior::Clouds: cloudy(p, rng); break;
             case Interior::Tiles:
             case Interior::Plain: break;
         }
+        if (std::min(p.w, p.h) >= 45) finish(p, design, detail, rng.fork(99));
         // Light from above: brighter at the top, darker at the bottom
         if (p.h >= 45) {
             p.draw([&](Canvas& g) { g.fade(0, p.w, 0, std::min(p.h * 0.6f, 120.f), Role::Shade, ZT1, 17, 1); });

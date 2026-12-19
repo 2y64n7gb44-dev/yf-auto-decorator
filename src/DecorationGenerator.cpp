@@ -369,6 +369,10 @@ namespace {
             }
             if (d.dr > 0) trim(s, at, v0, v1, rng.fork(static_cast<uint64_t>(u - s.r0) + 900), mirror, amount);
 
+            if (d.dr > 0 && style.trim == Trim::None && detail > 0.4f) {  // small studs under the top edge
+                float const y = fixed - style.lineWidth - 1.6f;
+                for (int v = v0; v <= v1; ++v) for (float k : {7.5f, 22.5f}) rect(v * kCell + k - 2.5f, y - 1.6f, v * kCell + k + 2.5f, y, Role::Line, ZT1, 19, 3);
+            }
             if (style.innerLine && detail > 0.3f) {
                 float inset = style.lineWidth + 3.f;
                 float b0 = a0 + (end0 ? inset : 0), b1 = a1 - (end1 ? inset : 0);
@@ -654,6 +658,11 @@ namespace {
                 Vec outward = turned(-o.rawH / len, o.rawW / len);
                 p0.x += o.x; p1.x += o.x; p0.y += o.y; p1.y += o.y;
                 line(p0, p1, {-outward.x, -outward.y}, style.lineWidth, Role::Line, 20, 0);
+                if (detail > 0.3f && len > 36) {  // a second line, and light along the slope
+                    float const in = style.lineWidth + 3, cut = 12 / len;
+                    Vec const q0 {p0.x + (p1.x - p0.x) * cut - outward.x * in, p0.y + (p1.y - p0.y) * cut - outward.y * in}, q1 {p1.x - (p1.x - p0.x) * cut - outward.x * in, p1.y - (p1.y - p0.y) * cut - outward.y * in};
+                    line(q0, q1, {-outward.x, -outward.y}, 1.2f, Role::Detail, 18, 2);
+                }
                 if (glow > 0.02f && glowDepth() >= 4) outerGlow(p0, p1, outward, glowDepth());
             }
         }
@@ -686,6 +695,10 @@ namespace {
                 for (float side : {-1.f, 1.f}) line(at(side * w, -h), at(0, h), turned(-side * 2 * h / len, -w / len), t, Role::Line, 20, 0);
                 line(at(-w, -h), at(w, -h), turned(0, 1), t, Role::Line, 20, 1);
                 if (detail > 0.15f && o.rawH > 18) half(0.45f, Role::Detail, 15, 2);
+                if (detail > 0.35f && o.rawH > 18) {  // the light comes from one side
+                    auto& f = put(kSlope, at(-w / 2, 0), w / 30, h * 2 / 30, Role::Shine, ZT1, 9, 3);
+                    f.rot = o.rot, f.flipX = o.flipX, f.flipY = o.flipY;
+                }
             }
         }
 

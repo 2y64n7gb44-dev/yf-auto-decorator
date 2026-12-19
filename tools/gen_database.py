@@ -4,12 +4,13 @@ Every id below is looked up in the dump. The script fails when an id does not ex
 the game itself does not classify it as a non-solid decoration object (GameObjectType 7).
 Style letters: M Modern, G Glow, I Minimal, T Tech, N Neon, H Hell, F Fire, C Ice, S Space,
 A Nature, Y Cyberpunk, D Industrial, Q Aqua, K Candy, W Halloween, X Christmas, E Desert, L NULL, P Nullscapes,
-R Nine Circles, V Final Fantasy, * all.
+R Nine Circles, V Final Fantasy, J Jungle, B Castle, Z Crystal Cave, O Sakura, U Steampunk, 2 Arcade, 3 Toxic, 4 Storm,
+5 Cloud Kingdom, 6 Circus, * all.
 """
 import csv, pathlib
 here = pathlib.Path(__file__).parent
 dump = {int(r["id"]): r for r in csv.DictReader(open(here / "objects-2.2091.tsv", encoding="utf8"), delimiter="\t")}
-ORDER = "MGITNHFCSAYDQKWXELPRV"
+ORDER = "MGITNHFCSAYDQKWXELPRVJBZOU23456"
 # ids, category, styles, base role, detail role, scale min, max, rotation min, max
 SPEC = [
  # building blocks of the generator
@@ -206,6 +207,57 @@ SPEC = [
  ("1764", "BgSmall", "R", "Accent", "None", .4, 1.1, 0, 0),
  ("916 917", "BgSmall", "RV", "Accent", "None", .3, .8, 0, 45),
  ("3966 3967 3968 3973", "Accent", "RV", "Accent", "None", .8, 1.5, 0, 45),
+ # Jungle ... Circus
+ ("1861 1862 1863 1864", "Tile", "JB3", "Tile", "Fill", 1, 1, 0, 0),
+ ("1878 1879 1880 1881", "Tile", "J", "Tile", "Fill", 1, 1, 0, 0),
+ ("1865 1866 1867 1868", "Tile", "BO", "Tile", "Fill", 1, 1, 0, 0),
+ ("1869 1870 1871 1872", "Tile", "Z4", "Tile", "Fill", 1, 1, 0, 0),
+ ("1820", "Tile", "O256", "Tile", "None", 1, 1, 0, 0),
+ ("266 658", "Tile", "U", "Tile", "None", 1, 1, 0, 0),
+ ("259", "Tile", "26", "Tile", "None", 1, 1, 0, 0),
+ ("1874 1875 1876 1877", "Tile", "45", "Tile", "Fill", 1, 1, 0, 0),
+ ("222 223 224", "Motif", "JO", "Detail", "None", .5, 1.0, 0, 360),
+ ("3899 3946 3868 3920", "Motif", "J", "Detail", "None", 1.7, 2.8, 0, 0),
+ ("3834 3905 3955 3804", "Motif", "B", "Detail", "None", 1.7, 2.8, 0, 0),
+ ("3814 3886 3887 3916 3907", "Motif", "Z", "Detail", "None", 1.8, 3, 0, 60),
+ ("3868 3894 3899 3821", "Motif", "O", "Detail", "None", 1.7, 2.8, 0, 0),
+ ("85 86 87 97 137 138", "Motif", "U", "Detail", "None", .6, 1.2, 0, 360),
+ ("3890 3891 3943 3950 3951", "Motif", "2", "Detail", "None", 1.7, 2.6, 0, 0),
+ ("3834 3870 3905 3945", "Motif", "3", "Detail", "None", 1.7, 2.8, 0, 0),
+ ("3841 3843 3908 3910", "Motif", "4", "Detail", "None", 1.7, 2.8, 0, 20),
+ ("3804 3809 3841 3894 3922", "Motif", "5", "Detail", "None", 1.7, 2.8, 0, 0),
+ ("3804 3806 3807 3821 3951", "Motif", "6", "Detail", "None", 1.7, 2.8, 0, 30),
+ ("3917 3918 3919 3920 3921", "Surface", "J", "Detail", "None", .9, 1.6, 0, 0),
+ ("907 908 909 910", "Surface", "JO5", "Detail", "None", .6, 1.0, 0, 0),
+ ("1919 1920 1921", "Surface", "J", "Detail", "Tile", .6, 1.0, 0, 0),
+ ("406 407 408 414", "Surface", "JO", "Detail", "None", .8, 1.3, 0, 0),
+ ("134 190", "Surface", "B24", "Detail", "None", .6, 1.0, 0, 0),
+ ("450 451 452", "Surface", "BU", "Detail", "None", .5, .8, 0, 0),
+ ("3922 3923 3924 3925", "Surface", "Z5", "Detail", "None", .9, 1.5, 0, 0),
+ ("2033", "Surface", "Z", "Detail", "Accent", .3, .55, 0, 0),
+ ("3083 3085", "Surface", "U3", "Tile", "Detail", .8, 1.4, 0, 0),
+ ("3805 3806 3938 3939 3943", "Surface", "U2", "Detail", "None", .7, 1.2, 0, 0),
+ ("3918 3921", "Surface", "34", "Detail", "None", .9, 1.5, 0, 0),
+ ("3804 3819 3821", "Surface", "6", "Detail", "None", .8, 1.2, 0, 0),
+ ("3918 3919 3920 3921", "Hanging", "J", "Detail", "None", .9, 1.5, 0, 0),
+ ("406 407 414", "Hanging", "JO", "Detail", "None", .8, 1.3, 0, 0),
+ ("41 110", "Hanging", "BU36", "Detail", "None", .6, 1.0, 0, 0),
+ ("2033", "Hanging", "Z", "Detail", "Accent", .3, .55, 0, 0),
+ ("941 942", "Hanging", "Z45", "Detail", "None", .7, 1.1, 0, 0),
+ ("106 107", "Hanging", "U3", "Detail", "None", .6, .9, 0, 0),
+ ("134 190", "Hanging", "2", "Detail", "None", .6, 1.0, 0, 0),
+ ("3896 3897 3899 3900 3946", "BgSmall", "JO", "Accent", "None", .5, 1.2, 0, 60),
+ ("1764", "BgSmall", "JBZU3456", "Accent", "None", .4, 1.1, 0, 0),
+ ("3814 3868 3885 3886 3887 3916", "BgSmall", "Z", "Accent", "None", .5, 1.3, 0, 90),
+ ("3874 3908 3935 3938 3939", "BgSmall", "U", "Accent", "None", .5, 1.2, 0, 90),
+ ("916 917", "BgSmall", "26", "Accent", "None", .3, .8, 0, 45),
+ ("3889 3890 3891 3943 3950", "BgSmall", "2", "Accent", "None", .5, 1.1, 0, 0),
+ ("3802 3807 3897", "BgSmall", "3", "Accent", "None", .4, 1.0, 0, 0),
+ ("3804 3809 3841 3842 3843", "BgSmall", "456", "Accent", "None", .5, 1.1, 0, 40),
+ ("3966 3967 3968 3973", "Accent", "BO56", "Accent", "None", .8, 1.5, 0, 45),
+ ("3961 3964 3965 3976", "Accent", "JZ5", "Accent", "None", .8, 1.6, 0, 0),
+ ("3974 3975 3977", "Accent", "U24", "Accent", "None", .8, 1.4, 0, 45),
+ ("3970 3971 3972 3985", "Accent", "3", "Accent", "None", .8, 1.6, 0, 90),
 ]
 ORB = {1886: 36, 1887: 18, 1888: 60}  # measured: these have an empty main sprite
 out, seen = [], {}
@@ -226,5 +278,5 @@ for ids, cat, styles, base, det, smin, smax, rmin, rmax in SPEC:
 (here.parent / "src" / "ObjectTable.inc").write_text(
     "// Generated by tools/gen_database.py from a dump of Geometry Dash 2.2091. Do not edit.\n"
     "// id, category, styles, base role, detail role, width, height, scale min/max, rotation min/max\n"
-    + "\n".join(f"{{{i}, Category::{c}, 0x{m:06x}, {rest}" for i, c, m, rest in out).replace("0x1fffff", "AllStyles") + "\n")
+    + "\n".join(f"{{{i}, Category::{c}, 0x{m:08x}, {rest}" for i, c, m, rest in out).replace("0x7fffffff", "AllStyles") + "\n")
 print(len(out), "entries,", len({i for i, _ in seen}), "unique ids")

@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.0.3 (beta)
+- **Ten new themes** (beta first): **Jungle**, **Castle**, **Crystal Cave**, **Sakura**, **Steampunk**, **Arcade**, **Toxic**, **Storm**, **Cloud Kingdom** and **Circus**. Each has its own scenery, blocks and boss: Tiki Mask, Dark Knight, Crystal Heart, Red Oni, Clockwork Owl, Pixel Ghost, Slime King, Thunder Cloud, Sun Guardian and Evil Clown.
+- **More detail in every theme**: nine new kinds of block designs, light and shade on trees, mountains, buildings and clouds, dust in the light, stones on the ground, and finer edges, slopes and spikes.
+- **Bug fix: grey sky** after Remove Generated in a new level. The background and ground now get their own colour back.
+- **Bug fix**: some built levels had a spot that could not be passed: a ball that had to click inside a gravity portal, or a cube that fell out of the level upside down.
+- The **Final Fantasy** theme has no words any more, only hearts.
+- The theme window has pages.
+
 ## v2.0.2 (beta)
 - **Two new themes** (beta first), asked for by a viewer: **Nine Circles** (black and deep red, rails in the blocks, gears and nine glowing circles) and **Final Fantasy**, after the challenge (bright pink and black, torn edges, pixel hearts and words everywhere).
 - Both have their own boss: **The Ninth Circle** and **Broken Heart**.

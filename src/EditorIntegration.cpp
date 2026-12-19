@@ -24,9 +24,18 @@ namespace {
     struct Session {
         std::vector<Ref<UndoObject>> actions;
         std::vector<int> channels;
-        struct SavedColor { int id; ccColor3B color; };
+        /// Everything the player can set for a channel. Not m_color: the game only fills that in when a trigger runs.
+        struct Channel {
+            ccColor3B color {};
+            float opacity = 1;
+            bool blending = false;
+            int player = -1, copy = 0;
+            bool copyOpacity = false;
+            ccHSVValue hsv {};
+        };
+        struct SavedColor { int id; Channel before; };
         std::vector<SavedColor> levelColors;               // before the last generation
-        struct Recolor { ccColor3B original, ours; };
+        struct Recolor { Channel original; ccColor3B ours; };
         std::map<int, Recolor> recolored;                  // before the first one, for Remove
         bool hasGeneration = false;
     };
@@ -131,6 +140,20 @@ namespace {
         action->m_playerColor = -1;
         action->m_copyID = 0;
         action->m_duration = 0;
+    }
+
+    Session::Channel readChannel(ColorAction* a) {
+        return {a->m_fromColor, a->m_fromOpacity, a->m_blending, a->m_playerColor, a->m_copyID, a->m_copyOpacity, a->m_copyHSV};
+    }
+
+    void restoreChannel(LevelEditorLayer* layer, int id, Session::Channel const& c) {
+        setChannel(layer, id, c.color, c.opacity, c.blending);
+        auto action = channelAction(layer, id);
+        if (!action) return;
+        action->m_playerColor = c.player;
+        action->m_copyID = c.copy;
+        action->m_copyOpacity = c.copyOpacity;
+        action->m_copyHSV = c.hsv;
     }
 
     ccColor3B toCC(RGB c) { return {c.r, c.g, c.b}; }
@@ -244,7 +267,7 @@ namespace {
         for (auto const& [id, c] : s_session.recolored) {
             auto action = channelAction(layer, id);
             // Only put the colour back when nobody picked another one in the meantime.
-            if (action && action->m_color == c.ours) setChannel(layer, id, c.original, action->m_currentOpacity, action->m_blending);
+            if (action && action->m_fromColor == c.ours) restoreChannel(layer, id, c.original);
         }
         if (!s_session.recolored.empty()) layer->updateLevelColors();
         s_session.recolored.clear();
@@ -263,12 +286,11 @@ namespace {
         layer->m_editorUI->deselectAll();
         for (size_t i = 0; i < s_session.actions.size(); ++i) layer->undoLastAction();
         for (auto const& saved : s_session.levelColors) {
-            auto action = channelAction(layer, saved.id);
-            setChannel(layer, saved.id, saved.color, action->m_currentOpacity, action->m_blending);
+            restoreChannel(layer, saved.id, saved.before);
             auto it = s_session.recolored.find(saved.id);
             if (it == s_session.recolored.end()) continue;
-            if (it->second.original == saved.color) s_session.recolored.erase(it);
-            else it->second.ours = saved.color;
+            if (it->second.original.color == saved.before.color) s_session.recolored.erase(it);
+            else it->second.ours = saved.before.color;
         }
         if (!s_session.levelColors.empty()) layer->updateLevelColors();
         s_session.levelColors.clear();
@@ -1115,11 +1137,11 @@ namespace {
             auto recolor = [&](int id, RGB color) {
                 auto action = channelAction(m_layer, id);
                 if (!action) return;
-                s_session.levelColors.push_back({id, action->m_color});
-                auto [it, first] = s_session.recolored.try_emplace(id, Session::Recolor {action->m_color, toCC(color)});
-                if (!first && it->second.ours != action->m_color) it->second.original = action->m_color;
+                s_session.levelColors.push_back({id, readChannel(action)});
+                auto [it, first] = s_session.recolored.try_emplace(id, Session::Recolor {readChannel(action), toCC(color)});
+                if (!first && it->second.ours != action->m_fromColor) it->second.original = readChannel(action);
                 it->second.ours = toCC(color);
-                setChannel(m_layer, id, toCC(color), action->m_currentOpacity, action->m_blending);
+                setChannel(m_layer, id, toCC(color), action->m_fromOpacity, action->m_blending);
             };
             recolor(1000, m_config.palette.sky);
             recolor(1001, m_config.palette.ground);
@@ -1144,7 +1166,6 @@ namespace {
         if (o.flipY) s += ",5,1";
         if (o.sx != 1.f || o.sy != 1.f) s += fmt::format(",128,{:.4f},129,{:.4f}", o.sx, o.sy);
         if (o.highDetail) s += ",103,1";
-        if (o.text) s += ",31," + utils::base64::encode(o.text, utils::base64::Base64Variant::UrlWithPad);
         s += fmt::format(",20,{}", this->layerOf(o));
         if (o.zLayer <= ZB3) s += ",64,1,67,1";  // the background does not fade in at the screen edge
         return s + ";";

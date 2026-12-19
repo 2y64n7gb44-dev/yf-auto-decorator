@@ -58,6 +58,7 @@ namespace {
         {"room-ship", "Rooms with a ship", std::nullopt},
         {"macro", "Save a macro (.gdr) of a built level", std::nullopt},
         {"community-themes", "Themes: Nine Circles, Final Fantasy", std::nullopt},
+        {"more-themes", "10 more themes: Jungle to Circus", std::nullopt},
     }};
 
     struct State {

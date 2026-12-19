@@ -23,9 +23,14 @@ namespace yfad {
     private:
         void search(std::string const& text);
         void onTheme(cocos2d::CCObject* sender);
+        void onPage(cocos2d::CCObject* sender);
         Options m_options;
         Done m_chosen;
         cocos2d::CCMenu* m_grid = nullptr;
         cocos2d::CCLabelBMFont* m_empty = nullptr;
+        cocos2d::CCLabelBMFont* m_pages = nullptr;
+        std::array<CCMenuItemSpriteExtra*, 2> m_arrows {};
+        std::string m_wanted;
+        int m_page = 0;
     };
 }

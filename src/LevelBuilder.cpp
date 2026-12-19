@@ -313,13 +313,17 @@ namespace {
             if (s.v >= 0) s.v = 0, s.ground = s.flipped;
         }
 
+        if (s.y > 800) s.dead = true;  // an upside down cube that falls out of the level
+
         // Portals come before the blocks, so a player who stands on one already has the speed of falling.
         each([&](Shape const& o) {
             if (s.dead || isSolid(o.id) || isHazard(o.id) || !touches(o)) return;
-            bool turn = (o.id == part::GravityDown && s.flipped) || (o.id == part::GravityUp && !s.flipped) || (o.id == part::GravityFlip && s.usedPortal != o.x);
+            // The game uses up a gravity portal at the first touch, also when it changes nothing then.
+            bool const portal = o.id == part::GravityDown || o.id == part::GravityUp || o.id == part::GravityFlip;
+            bool const turn = portal && s.usedGravity != o.x && (o.id == part::GravityFlip || s.flipped == (o.id == part::GravityDown));
+            if (portal) s.usedGravity = o.x;
             if (turn) {
                 if (standing) s.v = 0, s.y = previous;  // a ball does not fall before it has left the block
-                s.usedPortal = o.x;
                 s.flipped = !s.flipped;
                 gravity = -gravity;
                 s.v /= 2;

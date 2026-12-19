@@ -105,7 +105,7 @@ static void checkResult(Analysis const& a, GenerationResult const& g, char const
     auto const& db = DecorationDatabase::get();
     std::map<std::pair<int64_t, int64_t>, int> tiles;
     for (auto const& o : g.objects) {
-        CHECK(db.contains(o.id) || (o.id == kText && o.text), "%s: unknown object %d", name, o.id);
+        CHECK(db.contains(o.id), "%s: unknown object %d", name, o.id);
         CHECK(std::isfinite(o.x) && std::isfinite(o.y) && o.sx > 0 && o.sy > 0 && o.sx <= 60 && o.sy <= 60, "%s: %d at %f %f scale %f %f", name, o.id, o.x, o.y, o.sx, o.sy);
         CHECK(o.base != Role::None, "%s: no colour", name);
         auto c = cellAt(o.x, o.y);

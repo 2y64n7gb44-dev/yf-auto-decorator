@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.0.3 (beta)
+- **Tien nieuwe thema's** (eerst alleen voor beta): **Jungle**, **Castle**, **Crystal Cave**, **Sakura**, **Steampunk**, **Arcade**, **Toxic**, **Storm**, **Cloud Kingdom** en **Circus**. Elk met een eigen landschap, eigen blokken en een eigen baas: Tiki Mask, Dark Knight, Crystal Heart, Red Oni, Clockwork Owl, Pixel Ghost, Slime King, Thunder Cloud, Sun Guardian en Evil Clown.
+- **Meer detail in elk thema**: negen nieuwe soorten blokken, licht en schaduw op bomen, bergen, gebouwen en wolken, stof in het licht, stenen op de grond, en fijnere randen, slopes en spikes.
+- **Bug opgelost: grijze lucht** na Remove Generated in een nieuw level. De achtergrond en de grond krijgen nu hun eigen kleur terug.
+- **Bug opgelost**: sommige gebouwde levels hadden een onhaalbaar stukje: een bal die in een zwaartekrachtportaal moest klikken, of een kubus die ondersteboven uit het level viel.
+- In het thema **Final Fantasy** staan geen woorden meer, alleen hartjes.
+- Het themavenster heeft pagina's.
+
 ## v2.0.2 (beta)
 - **Twee nieuwe thema's** (eerst alleen voor beta), gevraagd door een kijker: **Nine Circles** (zwart en dieprood, rails in de blokken, tandwielen en negen gloeiende cirkels) en **Final Fantasy**, naar de challenge (knalroze en zwart, gescheurde randen, pixelhartjes en overal woorden).
 - Allebei met een eigen baas: **The Ninth Circle** en **Broken Heart**.

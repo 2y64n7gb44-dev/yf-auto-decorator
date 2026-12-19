@@ -103,7 +103,7 @@ namespace yfad {
             bool fast = false;      // a red or black one can go faster than the ship, UFO and swing do
             double dashSlope = 0;
             int boost = 0;          // steps the robot can still rise
-            float usedPortal = -1;
+            float usedPortal = -1, usedGravity = -1;
             int ramp = 0;           // slopes under the player: 0, 1 or 3 steep ones, 2 = a wide one
             double rampBase = 0;
             bool stuck = false;     // a ship does not rise before the button is let go after a spider orb

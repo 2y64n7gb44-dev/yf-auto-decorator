@@ -1,5 +1,4 @@
 #include "Scenes.hpp"
-#include <cstring>
 
 namespace yfad {
 namespace {
@@ -51,10 +50,10 @@ namespace {
                 last = mode;
 
                 auto const backdrop = cfg.scene >= 0 ? static_cast<Backdrop>(cfg.scene) : style.backdrops[mode];
-                bool const paper = backdrop == Backdrop::Words;  // flat colours, like cut out of paper
+                bool const paper = backdrop == Backdrop::Hearts;  // flat colours, like cut out of paper
                 sky(paper);
                 scene(backdrop, rng);
-                if (!paper) haze();
+                if (!paper) haze(), life(rng.fork(78));
                 upperAir(rng.fork(77));
             }
         }
@@ -114,6 +113,21 @@ namespace {
             g.fade(x0, x1, 0, 210, Role::Haze, kMid, -20, 1);
             g.fade(x0, x1, 0, 110, Role::Haze, kNear, -20, 1);
             g.fade(x0, x1, 0, 40, Role::Shade, kNear, 60, 1);  // the scenery rests on the ground
+        }
+
+        /// What makes every scene less empty: dust in the light, and stones on the ground.
+        void life(Rng rng) {
+            for (int i = glow > 0.05f ? per(46) : 0; i > 0; --i) {
+                Vec const p {rng.range(x0, x1), rng.range(20, 330)};
+                float const size = rng.range(5, 17);
+                if (!taken(p.x, p.y)) g.orb(p, size, i % 3 ? Role::Haze : Role::Light, kMid, 55, 4);
+            }
+            for (int i = per(30); i > 0; --i) {
+                float const x = rng.range(x0, x1), w = rng.range(6, 24), h = w * rng.range(0.4f, 0.75f);
+                if (taken(x, 10)) continue;
+                oval({x, 0}, w, h, Role::Near, kNear, 56, 3);
+                if (w > 13) oval({x - w * 0.14f, h * 0.2f}, w * 0.5f, h * 0.36f, Role::Shine, kNear, 57, 4);
+            }
         }
 
         void sun(float x, float y, float size, bool stripes, Rng& rng) {
@@ -183,6 +197,9 @@ namespace {
             g.triangle(x - w / 2, -2, w / 2, h, false, false, d.role, d.z, order, d.priority);
             g.triangle(x, -2, w / 2, h, true, false, d.role, d.z, order, d.priority);
             g.triangle(x, -2, w / 2, h, true, false, Role::Shade, d.z, order + 1, 3);  // side away from the light
+            g.triangle(x - w * 0.3f, -2, w * 0.3f, h * 0.6f, false, false, Role::Shine, d.z, order + 1, 3);  // ridges
+            g.triangle(x, -2, w * 0.17f, h * 0.5f, true, false, Role::Shade, d.z, order + 1, 3);
+            g.triangle(x - w * 0.13f, -2, w * 0.13f, h * 0.36f, false, false, Role::Shade, d.z, order + 1, 4);
             if (!cap) return;
             float k = 0.26f, y = h * (1 - k) - 2;
             g.triangle(x - w / 2 * k, y, w / 2 * k, h * k, false, false, snow, d.z, order + 2, 3);
@@ -199,10 +216,10 @@ namespace {
                 auto& o = g.put(kSlope, p, w / 60, h / 30, d.role, d.z, order, d.priority);
                 o.rot = angle;
                 o.flipX = side > 0;
-                if (side < 0) continue;
-                auto& s = g.put(kSlope, p, w / 60, h / 30, Role::Shade, d.z, order + 1, 3);
+                // One side in the shade, the other in the light
+                auto& s = g.put(kSlope, p, w / 60, h / 30, side > 0 ? Role::Shade : Role::Shine, d.z, order + 1, side > 0 ? 3 : 4);
                 s.rot = angle;
-                s.flipX = true;
+                s.flipX = side > 0;
             }
         }
 
@@ -213,6 +230,10 @@ namespace {
             if (roof == 0) g.rect(x - w * 0.3f, h, x + w * 0.3f, h + w * 0.18f, d.role, d.z, order, d.priority);
             if (roof == 1) g.rect(x - 1.2f, h, x + 1.2f, h + w * r.range(0.4f, 0.9f), d.role, d.z, order, d.priority);
             if (roof == 2) g.triangle(x - w / 2, h, w, w * 0.4f, r.chance(0.5f), false, d.role, d.z, order, d.priority);
+            g.rect(x - w / 2 - 1.5f, h - 3, x + w / 2 + 1.5f, h, d.role, d.z, order, 3);  // edge of the roof
+            g.rect(x - w / 2, 8, x + w / 2, 9.4f, Role::Shade, d.z, order + 1, 4), g.rect(x - w / 2, 0, x - w / 2 + 1.2f, h, Role::Shine, d.z, order + 1, 4);
+            if (roof == 1) g.disc({x, h + w * 0.4f}, 3.2f, Role::Sun, d.z, order + 2, 3);
+            if (roof == 3) for (float k : {-0.28f, 0.1f}) g.rect(x + k * w, h, x + k * w + w * 0.14f, h + w * 0.1f, d.role, d.z, order, 3);
             if (d.z == kNear && !r.chance(0.35f)) return;
             // Rows of lit windows
             float unit = 4 + 3 * d.scale;
@@ -231,6 +252,7 @@ namespace {
                 g.triangle(x - tw / 2, y, tw / 2, th, false, false, d.role, d.z, order, d.priority);
                 g.triangle(x, y, tw / 2, th, true, false, d.role, d.z, order, d.priority);
                 g.triangle(x, y, tw / 2, th, true, false, Role::Shade, d.z, order + 1, 3);
+                g.triangle(x - tw * 0.26f, y + th * 0.12f, tw * 0.26f, th * 0.75f, false, false, Role::Shine, d.z, order + 1, 4);
             }
         }
 
@@ -241,6 +263,8 @@ namespace {
                 g.disc({x + v.x * h, h * v.y}, s * r.range(0.75f, 1.f), d.role, d.z, order, d.priority);
             }
             g.disc({x - 0.07f * h, h * 0.75f}, s * 0.62f, Role::Shine, d.z, order + 1, 3);
+            for (float side : {-1.f, 1.f}) g.stroke({x, h * 0.34f}, {x + side * h * 0.13f, h * 0.5f}, h * 0.03f, d.role, d.z, order, 3);
+            for (Vec v : {Vec {-0.24f, 0.62f}, Vec {0.12f, 0.8f}, Vec {0.2f, 0.56f}, Vec {-0.04f, 0.6f}}) g.disc({x + v.x * h, h * v.y}, s * 0.3f, v.x < 0 ? Role::Shine : Role::Shade, d.z, order + 2, 4);
         }
 
         void hills(Depth const& d, float height, Rng rng) {
@@ -250,6 +274,9 @@ namespace {
                 auto& o = g.disc({x, 0}, 10, d.role, d.z, 0, d.priority);
                 o.sx = w / 50;
                 o.sy = h * 2 / 50;
+                // A light edge, and darker lower down
+                oval({x, 0}, w + 3, h * 2 + 3, Role::BgA, d.z, -1, 3);
+                oval({x, 0}, w * 0.8f, h * 1.3f, Role::Shade, d.z, 1, 3);
             }
         }
 
@@ -668,17 +695,8 @@ namespace {
                     fog(rng.fork(8), per(260));
                     break;
                 }
-                case Backdrop::Words: {
-                    static constexpr std::array kWords {"LOVE", "ONE MORE TRY", "SO CLOSE", "DON'T STOP", "AGAIN!", "99%", ">.<", "NO WAY", "JUMP!", "MY HEART", "ALMOST", "GG", "WHY?!", "FOR YOU", "KEEP GOING", "FANTASY"};
-                    auto wide = [](char const* word, float scale) { return static_cast<float>(std::strlen(word)) * 19 * scale; };
-                    int last = -1;
-                    auto next = [&](Rng& r) {
-                        int i = r.below(static_cast<int>(kWords.size()));
-                        if (i == last) i = (i + 1) % static_cast<int>(kWords.size());
-                        return kWords[static_cast<size_t>(last = i)];
-                    };
-                    // Torn black paper along the top, with words on it. The game draws text below the blocks of the
-                    // same layer, so words are always one layer in front of what they are on.
+                case Backdrop::Hearts: {
+                    // Torn black paper along the top, with hearts on it
                     float const edge = ceiling - 95;
                     Rng wall = rng.fork(1);
                     for (float x = x0; x < x1 - 1;) {
@@ -695,37 +713,281 @@ namespace {
                         if (!taken(x, y)) shard({x - side * 4.f, y}, wall.range(18, 30), wall.range(16, 44), side * wall.range(75, 105), {kMid, Role::Fill, 1, 0, 1}, 8);
                     }
                     for (int row = 0; row < 4; ++row) for (float x = x0 + wall.range(10, 60); x < x1 - 60;) {
-                        float const y = edge + 22 + row * 30;
-                        if (wall.chance(0.2f)) {
-                            if (!taken(x, y)) g.heart({x + 14, y}, wall.range(18, 28), Role::Sky, kMid, 20, 2);
-                            x += 48;
-                            continue;
+                        float const y = edge + 22 + row * 30 + wall.range(-6, 6), size = wall.range(12, 30);
+                        if (!taken(x, y)) {
+                            if (wall.chance(0.6f)) g.heart({x + size / 2, y}, size, Role::Sky, kMid, 20, 2);
+                            else for (int i = 0; i < 3; ++i) {  // loose pixels
+                                float const px = x + wall.range(0, 26), py = y + wall.range(-9, 9), half = wall.range(1.5f, 4);
+                                g.rect(px - half, py - half, px + half, py + half, Role::Sky, kMid, 20, 2);
+                            }
                         }
-                        auto const word = next(wall);
-                        float const scale = wall.range(0.45f, 0.95f), w = wide(word, scale);
-                        if (!taken(x + w / 2, y)) g.words(word, {x + w / 2, y}, scale, wall.range(-7, 7), Role::Sky, kNear, 20, 2);
-                        x += w + wall.range(10, 24);
+                        x += size + wall.range(26, 90);
                     }
                     // Large and pale in the air
                     Rng air = rng.fork(3);
                     for (float x = x0 + air.range(40, 160); x < x1 - 60;) {
-                        float const y = air.range(60, 190);
-                        bool const heart = air.chance(0.5f);
-                        if (heart) {
-                            float const size = air.range(50, 105);
-                            if (!taken(x, y)) g.heart({anchor(x), y}, size, Role::Far, kFar, 5, 1);
-                            x += size + air.range(60, 200);
-                        } else {
-                            auto const word = next(air);
-                            float const scale = std::min(air.range(1.f, 1.7f), 10.f / std::strlen(word)), w = wide(word, scale);
-                            if (!taken(x + w / 2, y)) g.words(word, {x + w / 2, y}, scale, air.range(-12, 12), Role::Far, kMid, 5, 1);
-                            x += w + air.range(60, 200);
-                        }
+                        float const y = air.range(60, 190), size = air.range(34, 105);
+                        if (!taken(x, y)) g.heart({anchor(x), y}, size, Role::Far, kFar, 5, 1);
+                        x += size + air.range(60, 180);
                     }
                     for (auto const& layer : {kMiddle, kNearest}) along(layer, rng.fork(10 + layer.salt), 12, 34, [&](float x, Rng& r, Depth const& d) {
                         float const h = (r.chance(0.2f) ? r.range(80, 130) : r.range(30, 75)) * d.scale;
                         shard({x, -8}, r.range(20, 40) * d.scale + 6, h, r.range(-26, 26), d, r.below(4) * 2);
                     });
+                    break;
+                }
+                case Backdrop::Jungle: {
+                    sun(middle(light), light.range(140, 185), light.range(100, 140), false, light);
+                    hills(kFarthest, 105, rng.fork(1));
+                    along(kFarthest, rng.fork(20), 300, 620, [&](float x, Rng& r, Depth const& d) { ruin(x, r.range(150, 230), 5 + r.below(3), d, 4, r); });
+                    along(kMiddle, rng.fork(2), 62, 150, [&](float x, Rng& r, Depth const& d) { palm(x, r.range(105, 185), d, 2 + r.below(6) * 4, r); });
+                    hills(kMiddle, 34, rng.fork(3));
+                    along(kMiddle, rng.fork(21), 34, 110, [&](float x, Rng& r, Depth const& d) { vine(x, ceiling + 40, r.range(90, 235), d, 30, r); });
+                    along(kNearest, rng.fork(4), 34, 92, [&](float x, Rng& r, Depth const& d) {
+                        Depth own = d;
+                        own.role = r.chance(0.35f) ? Role::Detail : Role::Near;
+                        fern({x, -4}, r.range(34, 62), own, r.below(5) * 3, r);
+                    });
+                    shafts(rng.fork(9), 170, 130);
+                    fog(rng.fork(8), per(330));
+                    break;
+                }
+                case Backdrop::Castle: {
+                    stars(rng.fork(6), 130, 400, 72);
+                    sun(middle(light), light.range(140, 180), light.range(90, 130), false, light);
+                    along(kFarthest, rng.fork(1), 150, 270, [&](float x, Rng& r, Depth const& d) {
+                        float const w = r.range(220, 330), h = r.range(80, 140);
+                        peak(x, w, h, d, r.below(4) * 4, false);
+                    });
+                    along(kMiddle, rng.fork(2), 230, 400, [&](float x, Rng& r, Depth const& d) {  // walls between towers
+                        float const wall = r.range(46, 70), half = r.range(70, 105);
+                        battlement(x - half, x + half, wall, d, 8);
+                        for (int k = 0; k < 3; ++k) arrowSlit({x - half * 0.55f + k * half * 0.55f, wall * 0.55f}, 9, d, 12);
+                        for (float side : {-1.f, 1.f, 0.f}) {
+                            float const w = side ? r.range(34, 46) : r.range(48, 62), h = side ? r.range(95, 150) : r.range(150, 195);
+                            tower(x + side * half, w, h, d, side ? 16 : 0, r);
+                        }
+                        g.rect(x - 11, -2, x + 11, 24, Role::Shade, d.z, 12, 2), g.disc({x, 24}, 22, Role::Shade, d.z, 12, 2);  // the gate
+                        for (float bar = -8; bar < 9; bar += 5.3f) g.rect(x + bar - 0.6f, -2, x + bar + 0.6f, 31, Role::BgA, d.z, 13, 3);
+                    });
+                    hills(kNearest, 18, rng.fork(3));
+                    along(kNearest, rng.fork(4), 70, 165, [&](float x, Rng& r, Depth const& d) {
+                        if (r.chance(0.55f)) torch(x, r.range(42, 64), d, 6);
+                        else banner(x, r.range(70, 105), d, 6, r);
+                    });
+                    along(kNearest, rng.fork(5), 13, 15, [&](float x, Rng&, Depth const& d) {  // a fence of sharp poles
+                        g.rect(x - 2, -2, x + 2, 19, d.role, d.z, 4, 2), g.triangle(x - 2, 19, 2, 6, false, false, d.role, d.z, 4, 3), g.triangle(x, 19, 2, 6, true, false, d.role, d.z, 4, 3);
+                    });
+                    g.rect(x0, 9, x1, 11.5f, Role::Near, kNear, 4, 2);
+                    clouds(rng.fork(10), 190, 320);
+                    break;
+                }
+                case Backdrop::Cave: {
+                    for (int i = per(420); i > 0; --i) {  // light deep in the cave
+                        Vec const p {anchor(rng.range(x0, x1)), rng.range(130, 152)};
+                        float const size = rng.range(200, 290);
+                        if (taken(p.x, p.y)) continue;
+                        g.orb(p, size, Role::Haze, kFar, -40, 2);
+                        if (glow > 0.05f) g.orb(p, size * 0.9f, Role::Haze, kMid, -14, 2);
+                    }
+                    for (auto const& layer : kDepths) for (bool up : {true, false}) {
+                        if (!up && layer.z == kNear) continue;
+                        along(layer, rng.fork(layer.salt + (up ? 0 : 20)), 22 * layer.scale + 8, 64 * layer.scale + 14, [&](float x, Rng& r, Depth const& d) {
+                            float const w = r.range(24, 54) * d.scale, h = (up ? r.range(30, 110) : r.range(90, 215)) * d.scale, angle = (up ? 0 : 180) + r.range(-4, 4);
+                            shard({x, up ? -5 : ceiling + 4}, w, h, angle, d, r.below(6) * 3);
+                        });
+                    }
+                    for (auto const& layer : {kMiddle, kNearest}) along(layer, rng.fork(layer.salt + 40), 120 * layer.scale + 30, 260 * layer.scale + 40, [&](float x, Rng& r, Depth const& d) {
+                        crystals({x, -4}, r.range(60, 125) * d.scale + 14, 0, d, 30, r);
+                    });
+                    along(kMiddle, rng.fork(41), 170, 380, [&](float x, Rng& r, Depth const& d) { crystals({x, ceiling + 12}, r.range(70, 120), 180, d, 30, r); });
+                    along(kNearest, rng.fork(42), 60, 170, [&](float x, Rng& r, Depth const& d) { mushroom(x, r.range(18, 40), d, 40, r); });
+                    stars(rng.fork(6), 20, 300, 70);
+                    fog(rng.fork(8), per(240));
+                    break;
+                }
+                case Backdrop::Sakura: {
+                    sun(middle(light), light.range(140, 170), light.range(130, 165), false, light);
+                    along(kFarthest, rng.fork(1), 330, 640, [&](float x, Rng& r, Depth const& d) {
+                        float const w = r.range(310, 370), h = r.range(130, 180);
+                        peak(x, w, h, d, 0, true, Role::Line);
+                    });
+                    hills(kFarthest, 60, rng.fork(11));
+                    along(kMiddle, rng.fork(2), 105, 210, [&](float x, Rng& r, Depth const& d) {
+                        float const kind = r.unit();
+                        if (kind < 0.24f) torii(x, r.range(92, 122), d, 6);
+                        else if (kind < 0.44f) pagoda(x, r.range(60, 78), 3 + (kind < 0.34f), d, 6, r);
+                        else blossom(x, r.range(36, 50), d, 14 + static_cast<int>(kind * 10) % 4 * 6, r);
+                    });
+                    hills(kNearest, 26, rng.fork(3));
+                    along(kNearest, rng.fork(4), 62, 150, [&](float x, Rng& r, Depth const& d) {
+                        if (r.chance(0.45f)) stoneLantern(x, r.range(34, 48), d, 6);
+                        else blossom(x, r.range(19, 27), d, 10, r);
+                    });
+                    for (int i = per(17); i > 0; --i) {  // petals in the wind
+                        Vec const p {rng.range(x0, x1), rng.range(15, 360)};
+                        float const size = rng.range(3.4f, 7.5f), turn = rng.range(0, 180);
+                        bool const pale = rng.chance(0.4f);
+                        if (!taken(p.x, p.y)) oval(p, size, size * 0.55f, pale ? Role::Line : Role::Detail, kMid, 60, 3, turn);
+                    }
+                    clouds(rng.fork(10), 170, 320);
+                    break;
+                }
+                case Backdrop::Clockwork: {
+                    for (int i = 0, n = per(620); i < n; ++i) clockFace({anchor(x0 + (x1 - x0) * (i + 0.5f) / n), rng.range(130, 152)}, rng.range(170, 250), rng);
+                    for (auto const& layer : {kFarthest, kMiddle}) along(layer, rng.fork(layer.salt), 100 * layer.scale + 20, 230 * layer.scale + 40, [&](float x, Rng& r, Depth const& d) {
+                        bool const low = r.chance(0.5f);
+                        float const y = low ? r.range(-10, 40) : r.range(90, 310), size = r.range(70, 165) * d.scale;
+                        int const teeth = 10 + r.below(3) * 2;
+                        gear({x, y}, size, teeth, d, r.below(6) * 5, r);
+                    });
+                    along(kMiddle, rng.fork(5), 120, 260, [&](float x, Rng& r, Depth const& d) { plant(x, d, 38, r); });
+                    for (int i = per(720); i > 0; --i) {
+                        Vec const p {rng.range(x0 + 80, x1 - 80), rng.range(190, 300)};
+                        airship(p, rng.range(70, 120), rng);
+                    }
+                    pipes(rng.fork(7), kNearest);
+                    along(kNearest, rng.fork(3), 110, 280, [&](float x, Rng& r, Depth const& d) {
+                        float const y = r.range(-6, 10), size = r.range(44, 74);
+                        gear({x, y}, size, 10, d, 20, r);
+                    });
+                    fog(rng.fork(8), per(280));
+                    break;
+                }
+                case Backdrop::Arcade: {
+                    gridLines(40, Role::Far);
+                    for (float y = 6; y < 420; y += 12) g.rect(x0, y, x1, y + 1.4f, Role::Mid, kFar, -18, 4);  // lines of an old screen
+                    static constexpr std::array<std::array<uint16_t, 8>, 6> kPictures {{  // 11 wide, the highest row first
+                        {0x104, 0x088, 0x1FC, 0x376, 0x7FF, 0x5FD, 0x505, 0x0D8},    // somebody from space
+                        {0x0F8, 0x1FC, 0x3FE, 0x326, 0x3FE, 0x3FE, 0x3FE, 0x2AA},    // a ghost
+                        {0x00E, 0x00E, 0x01C, 0x238, 0x170, 0x0E0, 0x1D0, 0x380},    // a sword
+                        {0x070, 0x0F8, 0x1FC, 0x376, 0x3FE, 0x0F8, 0x154, 0x28A},    // a squid
+                        {0x18C, 0x3DE, 0x7FF, 0x7FF, 0x3FE, 0x1FC, 0x0F8, 0x020},    // one more life
+                        {0x020, 0x070, 0x070, 0x3FE, 0x7FF, 0x7FF, 0x7FF, 0x7FF}}};  // the ship
+                    for (int row = 0; row < 3; ++row) for (float x = x0 + 60 + row * 34; x < x1 - 40; x += 102) {
+                        bool const wanted = light.chance(0.35f + 0.45f * amount);
+                        auto const& picture = kPictures[static_cast<size_t>(light.below(6))];
+                        float const u = light.range(3.4f, 5.6f);
+                        if (wanted) pixels({x, 120.f + row * 72}, picture, u, row % 2 ? Role::BgA : Role::Sun, kMid, 10);
+                    }
+                    for (auto const& layer : {kMiddle, kNearest}) {  // falling blocks that piled up
+                        float const u = layer.z == kMid ? 17.f : 11.f;
+                        Rng r = rng.fork(layer.salt + 50);
+                        for (float x = x0; x < x1; x += u) {
+                            int const high = r.below(layer.z == kMid ? 5 : 4);
+                            if (taken(x, 30)) continue;
+                            for (int k = 0; k < high; ++k) {
+                                g.rect(x + 0.6f, k * u + 0.6f, x + u - 0.6f, (k + 1) * u - 0.6f, r.chance(0.2f) ? Role::BgA : layer.role, layer.z, 20, layer.priority);
+                                g.rect(x + 0.6f, (k + 1) * u - 2.6f, x + u - 0.6f, (k + 1) * u - 0.6f, Role::Shine, layer.z, 21, 3);
+                            }
+                        }
+                    }
+                    for (int i = per(120); i > 0; --i) {  // coins to collect
+                        Vec const p {rng.range(x0 + 20, x1 - 20), rng.range(60, 320)};
+                        if (taken(p.x, p.y)) continue;
+                        for (int k = 0; k < 3; ++k) g.rect(p.x + k * 14 - 2.5f, p.y - 4, p.x + k * 14 + 2.5f, p.y + 4, Role::Sun, kMid, 30, 3), g.rect(p.x + k * 14 - 4, p.y - 2.5f, p.x + k * 14 + 4, p.y + 2.5f, Role::Sun, kMid, 30, 3);
+                    }
+                    fog(rng.fork(8), per(420));
+                    break;
+                }
+                case Backdrop::Toxic: {
+                    sun(middle(light), light.range(130, 165), light.range(100, 140), false, light);
+                    along(kFarthest, rng.fork(1), 80, 170, [&](float x, Rng& r, Depth const& d) {
+                        int const order = r.below(6) * 6;
+                        plant(x, d, order, r);
+                    });
+                    along(kMiddle, rng.fork(2), 120, 260, [&](float x, Rng& r, Depth const& d) {  // pipes that leak
+                        float const y = r.range(70, 150), w = r.range(20, 30);
+                        g.rect(x - w / 2, y, x + w / 2, ceiling + 75, d.role, d.z, 4, d.priority), g.rect(x + w * 0.15f, y, x + w / 2, ceiling + 75, Role::Shade, d.z, 5, 3);
+                        g.rect(x - w * 0.68f, y - 4, x + w * 0.68f, y + 9, d.role, d.z, 6, 2), g.rect(x - w * 0.68f, y + 6, x + w * 0.68f, y + 9, Role::BgA, d.z, 7, 3);
+                        g.rect(x - w * 0.3f, -2, x + w * 0.3f, y - 3, Role::Sun, d.z, 3, 2), g.rect(x - w * 0.2f, -2, x - w * 0.06f, y - 3, Role::Shine, d.z, 4, 3);
+                        oval({x, 1}, w * 2.6f, 16, Role::Sun, d.z, 3, 2);
+                        if (glow > 0.05f) g.orb({x, 20}, 120, Role::Light, kMid, -10, 3);
+                    });
+                    drips(rng.fork(21), kMiddle);
+                    along(kNearest, rng.fork(3), 44, 120, [&](float x, Rng& r, Depth const& d) {
+                        barrel(x, 0, r.range(26, 38), d, 6, r);
+                        if (r.chance(0.4f)) barrel(x + 26, 0, r.range(24, 34), d, 6, r);
+                    });
+                    for (float x = x0 + 20; x < x1; x += 46) {
+                        float const w = rng.range(52, 84), h = rng.range(8, 19);
+                        if (!taken(x, 10)) oval({x, 0}, w, h, Role::Sun, kNear, 2, 2);
+                    }
+                    for (int i = per(70); i > 0; --i) {  // bubbles of gas
+                        Vec const p {rng.range(x0, x1), rng.range(14, 240)};
+                        float const size = rng.range(4, 17);
+                        if (!taken(p.x, p.y)) g.ring(p, size, Role::Sun, kMid, 44, 3), g.disc({p.x - size * 0.18f, p.y + size * 0.2f}, size * 0.2f, Role::Line, kMid, 45, 3);
+                    }
+                    fog(rng.fork(8), per(190));
+                    break;
+                }
+                case Backdrop::Storm: {
+                    for (int i = per(270); i > 0; --i) lightning({rng.range(x0 + 70, x1 - 70), ceiling - 40}, rng.range(150, 235), rng);
+                    for (auto const& layer : {kFarthest, kMiddle}) along(layer, rng.fork(layer.salt + 20), 46, 92, [&](float x, Rng& r, Depth const& d) {  // a roof of clouds
+                        float const y = ceiling + (d.z == kFar ? -78.f : -38.f) + r.range(-16, 16), size = r.range(70, 128);
+                        g.disc({x, y}, size, d.role, d.z, 10 + r.below(3), 1);
+                        g.disc({x - size * 0.1f, y + size * 0.14f}, size * 0.66f, Role::Shine, d.z, 14, 3);
+                    });
+                    g.rect(x0, ceiling - 36, x1, ceiling + 75, Role::Mid, kMid, 9, 1);
+                    along(kFarthest, rng.fork(1), 420, 760, [&](float x, Rng& r, Depth const& d) { lighthouse(x, r.range(140, 180), d, 4); });
+                    along(kFarthest, rng.fork(12), 80, 190, [&](float x, Rng& r, Depth const& d) {
+                        float const w = r.range(40, 90), h = r.range(40, 95);
+                        shard({x, -6}, w, h, r.range(-10, 10), d, 0);
+                    });
+                    waves(kMiddle, 40, rng.fork(2)), waves(kNearest, 20, rng.fork(3));
+                    for (int i = per(15); i > 0; --i) {  // rain
+                        Vec const p {rng.range(x0, x1), rng.range(15, 330)};
+                        float const length = rng.range(12, 30);
+                        if (!taken(p.x, p.y)) g.stroke(p, {p.x - length * 0.32f, p.y - length}, 0.9f, Role::BgA, kMid, 48, 3);
+                    }
+                    fog(rng.fork(8), per(300));
+                    break;
+                }
+                case Backdrop::Heaven: {
+                    sun(middle(light), light.range(140, 170), light.range(110, 145), false, light);
+                    for (int i = 0, n = per(1100); i < n; ++i) rainbow(anchor(x0 + (x1 - x0) * (i + rng.range(0.3f, 0.7f)) / n));
+                    shafts(rng.fork(9), 150, 110);
+                    along(kMiddle, rng.fork(2), 210, 390, [&](float x, Rng& r, Depth const& d) {
+                        float const y = r.range(95, 215), w = r.range(85, 135);
+                        island({x, y}, w, d, 10, r);
+                    });
+                    along(kMiddle, rng.fork(5), 170, 330, [&](float x, Rng& r, Depth const& d) {
+                        float const h = r.range(70, 100);
+                        colonnade(x, h, 3 + r.below(3), d, 4);
+                    });
+                    for (auto const& layer : kDepths) cloudBank(layer, layer.z == kFar ? 74.f : layer.z == kMid ? 44.f : 20.f, rng.fork(layer.salt + 30));
+                    for (int i = per(170); i > 0; --i) {  // birds
+                        Vec const p {rng.range(x0 + 30, x1 - 30), rng.range(150, 320)};
+                        float const s = rng.range(6, 12);
+                        if (taken(p.x, p.y)) continue;
+                        for (float side : {-1.f, 1.f}) {
+                            Vec const joint {p.x + side * s * 0.6f, p.y + s * 0.45f};
+                            g.stroke(p, joint, 1.6f, Role::Line, kMid, 46, 3), g.stroke(joint, {p.x + side * s * 1.2f, p.y + s * 0.2f}, 1.3f, Role::Line, kMid, 46, 3);
+                        }
+                    }
+                    clouds(rng.fork(10), 140, 330);
+                    stars(rng.fork(6), 120, 400, 95);
+                    break;
+                }
+                case Backdrop::Circus: {
+                    stars(rng.fork(6), 120, 400, 66);
+                    for (int i = 0, n = per(640); i < n; ++i) ferrisWheel({anchor(x0 + (x1 - x0) * (i + 0.5f) / n), rng.range(118, 138)}, rng.range(170, 215));
+                    for (auto const& layer : {kFarthest, kMiddle}) along(layer, rng.fork(layer.salt), 190 * layer.scale, 360 * layer.scale, [&](float x, Rng& r, Depth const& d) {
+                        float const w = r.range(130, 185) * d.scale, h = r.range(110, 150) * d.scale;
+                        tent(x, w, h, d, 4 + r.below(3) * 8, r);
+                    });
+                    hills(kNearest, 15, rng.fork(3));
+                    along(kNearest, rng.fork(4), 70, 170, [&](float x, Rng& r, Depth const& d) { balloons(x, r.range(60, 120), d, 10, r); });
+                    garlands(rng.fork(5));
+                    for (int i = per(300); i > 0 && glow > 0.05f; --i) {  // search lights
+                        float const x = rng.range(x0 + 60, x1 - 60), lean = rng.range(-70, 70), len = std::hypot(lean, 215.f);
+                        if (!taken(x, 60)) g.strip(kGradient, 30, 20, {x - 9, 0}, {x + 9, 0}, {lean / len, 215 / len}, 180, Role::Light, kMid, -11, 2);
+                    }
+                    for (int i = per(34); i > 0; --i) {  // confetti
+                        Vec const p {rng.range(x0, x1), rng.range(20, 350)};
+                        float const s = rng.range(2.5f, 5.5f), turn = rng.range(0, 90), kind = rng.unit();
+                        if (!taken(p.x, p.y)) g.put(kBlock, p, s / 30, s * 0.55f / 30, kind < 0.35f ? Role::Detail : kind < 0.7f ? Role::Sun : Role::Line, kMid, 50, 3).rot = turn;
+                    }
                     break;
                 }
                 case Backdrop::Prison: {
@@ -754,6 +1016,449 @@ namespace {
         }
 
         // ------------------------------------------------------------ larger props
+        /// A leaf with a vein, from its stalk outwards
+        void leaf(Vec p, float length, float angle, Role role, int8_t z, int order, uint8_t priority) {
+            float const rad = angle * kPi / 180;
+            Vec const way {std::cos(rad) * length, std::sin(rad) * length};
+            oval({p.x + way.x / 2, p.y + way.y / 2}, length, length * 0.36f, role, z, order, priority, -angle);
+            g.stroke(p, {p.x + way.x * 0.9f, p.y + way.y * 0.9f}, std::max(0.8f, length * 0.04f), Role::Shade, z, order + 1, 3);
+        }
+
+        void palm(float x, float h, Depth const& d, int order, Rng& r) {
+            if (taken(x, h)) return;
+            float const lean = r.range(-0.2f, 0.2f), w = 8 * d.scale + 1.5f;
+            Vec p {x, -3};
+            for (int i = 1; i <= 5; ++i) {
+                float const t = i / 5.f;
+                Vec const q {x + lean * h * t * t, h * t};
+                g.stroke(p, q, w * (1.25f - 0.5f * t), d.role, d.z, order, d.priority);
+                g.disc(q, w * (1.35f - 0.5f * t), d.role, d.z, order, 3);  // the rings of the trunk
+                p = q;
+            }
+            for (int i = 0; i < 8; ++i) {
+                float const side = i % 2 ? 1.f : -1.f, length = h * 0.14f;
+                float angle = 78 - (i / 2) * 32.f + r.range(-6, 6);
+                Vec from = p;
+                for (int k = 0; k < 3; ++k) {  // fronds that bend down
+                    float const rad = angle * kPi / 180;
+                    Vec const to {from.x + side * std::cos(rad) * length, from.y + std::sin(rad) * length};
+                    oval({(from.x + to.x) / 2, (from.y + to.y) / 2}, length * 1.35f, h * (0.075f - k * 0.016f), k == 1 ? Role::Detail : d.role, d.z, order + 2, k == 1 ? 3 : 2, -std::atan2(to.y - from.y, to.x - from.x) * 180 / kPi);
+                    from = to, angle -= 34;
+                }
+            }
+            for (float side : {-1.f, 0.f, 1.f}) g.disc({p.x + side * w * 0.6f, p.y - w * 0.5f}, w * 0.75f, Role::BgA, d.z, order + 3, 3);
+        }
+
+        void vine(float x, float yTop, float length, Depth const& d, int order, Rng& r) {
+            if (taken(x, yTop - length)) return;
+            float const bend = r.range(4, 10), phase = r.range(0, 6);
+            Vec p {x, yTop};
+            int n = 0;
+            for (float y = 20; y < length; y += 20, ++n) {
+                Vec const q {x + std::sin(phase + y * 0.045f) * bend, yTop - y};
+                float const size = r.range(11, 17);
+                g.stroke(p, q, 2.2f, d.role, d.z, order, 2);
+                leaf(q, size, n % 2 ? -30.f : -150.f, r.chance(0.3f) ? Role::Detail : d.role, d.z, order + 1, 3);
+                p = q;
+            }
+            if (r.chance(0.5f)) for (int k = 0; k < 5; ++k) g.disc({p.x + std::cos(k * 1.257f) * 4, p.y + std::sin(k * 1.257f) * 4}, 6, Role::Sun, d.z, order + 3, 3);  // a flower
+        }
+
+        void fern(Vec p, float size, Depth const& d, int order, Rng& r) {
+            if (taken(p.x, p.y + 8)) return;
+            for (int i = 0; i < 7; ++i) {
+                float const length = size * (1.1f - std::abs(i - 3) * 0.12f) * r.range(0.85f, 1.1f), angle = 28 + i * 20.7f + r.range(-5, 5);
+                leaf(p, length, angle, i % 2 && d.role == Role::Near ? Role::Mid : d.role, d.z, order + i % 2, 2);
+            }
+        }
+
+        /// Steps of stone with a stair in the middle and a temple on top
+        void ruin(float x, float w, int steps, Depth const& d, int order, Rng& r) {
+            if (taken(x, 30)) return;
+            float const high = r.range(15, 20);
+            for (int i = 0; i < steps; ++i) {
+                float const half = w / 2 * (1 - i * 0.14f), y = i * high - 2;
+                g.rect(x - half, y, x + half, y + high + 1, d.role, d.z, order, d.priority);
+                g.rect(x - half, y + high - 2, x + half, y + high, Role::Shine, d.z, order + 1, 3), g.rect(x - half, y, x + half, y + 2.4f, Role::Shade, d.z, order + 1, 3);
+                for (float bx = -half + r.range(8, 22); bx < half - 4; bx += r.range(18, 34)) g.rect(x + bx, y + 2, x + bx + 1, y + high - 2, Role::Shade, d.z, order + 1, 4);
+            }
+            float const top = steps * high - 2;
+            g.rect(x - w * 0.15f, top, x + w * 0.15f, top + 24, d.role, d.z, order, d.priority), g.rect(x - w * 0.19f, top + 24, x + w * 0.19f, top + 31, d.role, d.z, order, 2);
+            g.rect(x - 6, top, x + 6, top + 16, Role::Sun, d.z, order + 2, 2);
+            g.rect(x - 11, -2, x + 11, top, Role::Shade, d.z, order + 2, 2);
+            for (float y = 3; y < top - 2; y += 6) g.rect(x - 11, y, x + 11, y + 1, Role::BgA, d.z, order + 3, 4);
+            if (glow > 0.05f) g.orb({x, top + 10}, 90, Role::Light, kMid, -10, 3);
+        }
+
+        void battlement(float l, float e, float h, Depth const& d, int order) {
+            g.rect(l, -2, e, h, d.role, d.z, order, d.priority);
+            for (float x = l; x + 6 <= e; x += 12) g.rect(x, h, x + 7, h + 7, d.role, d.z, order, 2);
+            g.rect(l, h - 4, e, h - 2.4f, Role::BgA, d.z, order + 1, 3);
+            int row = 0;
+            for (float y = 8; y < h - 8; y += 11, ++row) for (float x = l + (row % 2 ? 8.f : 20.f); x < e - 10; x += 34) g.rect(x, y, x + 11, y + 5, Role::Shade, d.z, order + 1, 4);  // stones
+        }
+
+        void arrowSlit(Vec p, float h, Depth const& d, int order) {
+            g.rect(p.x - 1.5f, p.y - h / 2, p.x + 1.5f, p.y + h / 2, Role::Sun, d.z, order, 2), g.disc({p.x, p.y + h / 2}, 3, Role::Sun, d.z, order, 3);
+            if (glow > 0.05f) g.orb(p, 24, Role::Light, d.z, -10, 4);
+        }
+
+        void tower(float x, float w, float h, Depth const& d, int order, Rng& r) {
+            if (taken(x, h)) return;
+            g.rect(x - w / 2, -2, x + w / 2, h, d.role, d.z, order, d.priority), g.rect(x + w * 0.18f, -2, x + w / 2, h, Role::Shade, d.z, order + 1, 3);
+            g.rect(x - w * 0.6f, h - 12, x + w * 0.6f, h, d.role, d.z, order + 1, 2), g.rect(x - w * 0.6f, h - 13.5f, x + w * 0.6f, h - 12, Role::Shade, d.z, order + 2, 3);
+            if (r.chance(0.6f)) {  // a pointed roof with a flag
+                float const roof = w * r.range(1.f, 1.5f), tip = h + roof;
+                for (bool right : {false, true}) g.triangle(right ? x : x - w * 0.68f, h, w * 0.68f, roof, right, false, Role::BgA, d.z, order + 2, 2);
+                g.triangle(x, h, w * 0.68f, roof, true, false, Role::Shade, d.z, order + 3, 3);
+                g.rect(x - 0.8f, tip - 3, x + 0.8f, tip + 16, d.role, d.z, order + 1, 2);
+                for (bool up : {false, true}) g.triangle(x + 0.8f, tip + (up ? 11 : 6), 13, 5, true, !up, Role::Sun, d.z, order + 2, 3);
+            } else for (int k = -1; k <= 1; ++k) g.rect(x + k * w * 0.42f - w * 0.13f, h, x + k * w * 0.42f + w * 0.13f, h + w * 0.2f, d.role, d.z, order + 1, 2);
+            for (float y = h - 28; y > 20; y -= r.range(26, 40)) {
+                float const side = r.chance(0.5f) ? -1.f : 1.f;
+                if (r.chance(0.75f)) arrowSlit({x + side * w * 0.14f, y}, 9, d, order + 3);
+            }
+        }
+
+        void torch(float x, float h, Depth const& d, int order) {
+            if (taken(x, h)) return;
+            g.rect(x - 2, -2, x + 2, h, d.role, d.z, order, 2), g.rect(x - 5, h - 3, x + 5, h + 1, d.role, d.z, order + 1, 2);
+            for (bool right : {false, true}) g.triangle(right ? x : x - 5, h, 5, 18, right, false, Role::Sun, d.z, order + 1, 2), g.triangle(right ? x : x - 2.4f, h, 2.4f, 10, right, false, Role::Line, d.z, order + 2, 3);
+            if (glow > 0.05f) g.orb({x, h + 8}, 80, Role::Light, d.z, -10, 2);
+        }
+
+        void banner(float x, float h, Depth const& d, int order, Rng& r) {
+            if (taken(x, h)) return;
+            float const w = 24, low = h * r.range(0.34f, 0.5f), y = (low + h) / 2;
+            g.rect(x - 1.8f, -2, x + 1.8f, h + 5, d.role, d.z, order, 2), g.disc({x, h + 6}, 6, Role::Sun, d.z, order + 1, 3), g.rect(x - w * 0.62f, h - 2, x + w * 0.62f, h + 1, d.role, d.z, order + 1, 2);
+            g.rect(x - w / 2, low, x + w / 2, h - 2, Role::Detail, d.z, order + 2, 2);
+            for (bool right : {false, true}) {  // two tails, and a cross in the middle
+                g.triangle(right ? x : x - w / 2, low - 9, w / 2, 9, !right, true, Role::Detail, d.z, order + 2, 2);
+                float const edge = right ? x + w / 2 - 4 : x - w / 2 + 2.5f;
+                g.rect(edge, low, edge + 1.5f, h - 2, Role::Line, d.z, order + 3, 3);
+            }
+            g.rect(x - 1.5f, y - 7, x + 1.5f, y + 7, Role::Line, d.z, order + 3, 3), g.rect(x - 6, y + 0.5f, x + 6, y + 3.5f, Role::Line, d.z, order + 3, 3);
+        }
+
+        /// turn is 0 on the ground and 180 under the ceiling
+        void crystals(Vec p, float h, float turn, Depth const& d, int order, Rng& r) {
+            if (taken(p.x, p.y + (turn ? -20.f : 20.f))) return;
+            int const n = 3 + r.below(3);
+            Depth own = d;
+            for (int i = 0; i < n; ++i) {
+                float const t = i / (n - 1.f) * 2 - 1, high = h * (1.1f - 0.5f * std::abs(t)) * r.range(0.85f, 1.1f), w = high * r.range(0.2f, 0.3f), angle = turn + t * 36 + r.range(-5, 5), rad = angle * kPi / 180;
+                own.role = i % 2 ? Role::BgA : Role::Sun;
+                Vec const base {p.x + t * h * 0.14f, p.y};
+                shard(base, w, high, angle, own, order + i * 3);
+                g.stroke(base, {base.x + std::sin(rad) * high * 0.85f, base.y + std::cos(rad) * high * 0.85f}, 1.1f, Role::Line, d.z, order + i * 3 + 2, 3);
+            }
+            if (glow > 0.05f) g.orb({p.x, p.y + (turn ? -h : h) * 0.4f}, std::min(h * 2, 205.f), Role::Light, kMid, -9, 2);
+        }
+
+        void mushroom(float x, float h, Depth const& d, int order, Rng& r) {
+            if (taken(x, h)) return;
+            float const w = h * r.range(0.8f, 1.1f);
+            g.rect(x - h * 0.08f, -2, x + h * 0.08f, h * 0.8f, d.role, d.z, order, 2);
+            oval({x, h * 0.8f}, w, h * 0.5f, Role::Sun, d.z, order + 1, 2), oval({x, h * 0.64f}, w * 0.94f, h * 0.2f, Role::Near, d.z, order + 2, 2);
+            for (float k : {-0.26f, 0.04f, 0.28f}) g.disc({x + k * w, h * (0.9f - std::abs(k) * 0.25f)}, h * 0.1f, Role::Line, d.z, order + 3, 3);
+            if (glow > 0.05f) g.orb({x, h * 0.75f}, h * 2.6f, Role::Light, d.z, -10, 3);
+        }
+
+        /// A gate with two beams
+        void torii(float x, float h, Depth const& d, int order) {
+            if (taken(x, h)) return;
+            float const w = h * 0.82f, t = h * 0.085f;
+            for (float side : {-1.f, 1.f}) {
+                float const foot = x + side * w * 0.43f;
+                g.stroke({foot, -2}, {x + side * w * 0.37f, h * 0.86f}, t, Role::Sun, d.z, order, d.priority);
+                g.rect(foot - t * 0.85f, -2, foot + t * 0.85f, t * 1.3f, Role::Near, d.z, order + 1, 3);
+                g.stroke({x, h * 0.955f}, {x + side * w * 0.62f, h * 1.02f}, t, Role::Near, d.z, order + 2, 2);  // the roof curves up
+            }
+            g.rect(x - w * 0.54f, h * 0.85f, x + w * 0.54f, h * 0.93f, Role::Sun, d.z, order + 1, d.priority), g.rect(x - w * 0.48f, h * 0.66f, x + w * 0.48f, h * 0.73f, Role::Sun, d.z, order + 1, d.priority);
+            g.rect(x - t * 0.8f, h * 0.71f, x + t * 0.8f, h * 0.87f, Role::Near, d.z, order + 2, 2), g.rect(x - t * 0.45f, h * 0.74f, x + t * 0.45f, h * 0.84f, Role::Line, d.z, order + 3, 3);
+        }
+
+        void pagoda(float x, float w, int floors, Depth const& d, int order, Rng& r) {
+            if (taken(x, 60)) return;
+            float y = -2;
+            for (int i = 0; i < floors; ++i, w *= 0.83f) {
+                float const h = w * 0.36f, roof = w * 0.27f;
+                g.rect(x - w * 0.36f, y, x + w * 0.36f, y + h, d.role, d.z, order, d.priority);
+                for (int k = -1; k <= 1; ++k) if (r.chance(0.8f)) g.rect(x + k * w * 0.2f - w * 0.055f, y + h * 0.25f, x + k * w * 0.2f + w * 0.055f, y + h * 0.75f, Role::Sun, d.z, order + 1, 3);
+                for (bool right : {false, true}) g.triangle(right ? x + w * 0.22f : x - w * 0.62f, y + h, w * 0.4f, roof, right, false, Role::BgA, d.z, order + 2, d.priority);
+                g.rect(x - w * 0.23f, y + h, x + w * 0.23f, y + h + roof, Role::BgA, d.z, order + 2, d.priority), g.rect(x - w * 0.62f, y + h - 1, x + w * 0.62f, y + h + 1.6f, d.role, d.z, order + 3, 2);
+                for (float side : {-1.f, 1.f}) g.disc({x + side * w * 0.58f, y + h - 4}, 4, Role::Detail, d.z, order + 3, 3);  // lanterns
+                y += h + roof;
+            }
+            g.rect(x - 1.3f, y, x + 1.3f, y + 20, d.role, d.z, order, 2);
+            for (int k = 0; k < 3; ++k) g.rect(x - 4.f + k, y + 4 + k * 5, x + 4.f - k, y + 6 + k * 5, Role::BgA, d.z, order + 1, 3);
+        }
+
+        /// A tree full of flowers
+        void blossom(float x, float length, Depth const& d, int order, Rng& r) {
+            if (taken(x, length * 2)) return;
+            coral({x, -4}, length, 90 + r.range(-8, 8), 2, length * 0.2f, d, order, r);
+            float const y = length * 2.05f;
+            for (int i = 0; i < 9; ++i) {
+                float const angle = i * 2.4f, far = length * 0.36f * std::sqrt(static_cast<float>(i)), size = length * r.range(0.62f, 0.85f);
+                Vec const p {x + std::cos(angle) * far * 1.15f, y + std::sin(angle) * far * 0.62f};
+                g.disc(p, size, i % 3 == 2 ? Role::BgA : Role::Detail, d.z, order + 1 + i % 2, 2);
+                g.disc({p.x - length * 0.08f, p.y + length * 0.1f}, length * 0.34f, Role::Shine, d.z, order + 3, 3);
+                if (i % 2) g.disc({p.x + size * 0.2f, p.y - size * 0.15f}, 3.2f, Role::Line, d.z, order + 4, 4);
+            }
+        }
+
+        void stoneLantern(float x, float h, Depth const& d, int order) {
+            if (taken(x, h)) return;
+            auto part = [&](float half, float low, float high, Role role, int o) { g.rect(x - h * half, h * low, x + h * half, h * high, role, d.z, o, 2); };
+            part(0.22f, -0.05f, 0.1f, d.role, order), part(0.07f, 0, 0.5f, d.role, order), part(0.2f, 0.48f, 0.56f, d.role, order), part(0.15f, 0.56f, 0.8f, d.role, order), part(0.09f, 0.6f, 0.76f, Role::Sun, order + 1);
+            for (bool right : {false, true}) g.triangle(right ? x : x - h * 0.3f, h * 0.8f, h * 0.3f, h * 0.2f, right, false, d.role, d.z, order, 2);
+            g.disc({x, h}, h * 0.1f, d.role, d.z, order, 3);
+            if (glow > 0.05f) g.orb({x, h * 0.68f}, h * 1.5f, Role::Light, d.z, -10, 3);
+        }
+
+        void gear(Vec p, float size, int teeth, Depth const& d, int order, Rng& r) {
+            if (taken(p.x, p.y)) return;
+            float const turn = r.range(0, 360.f / teeth);
+            auto at = [&](float angle, float far) { return Vec {p.x + std::cos(angle * kPi / 180) * size * far, p.y + std::sin(angle * kPi / 180) * size * far}; };
+            for (int i = 0; i < teeth; ++i) g.stroke(at(turn + i * 360.f / teeth, 0.4f), at(turn + i * 360.f / teeth, 0.54f), size * 1.5f / teeth, d.role, d.z, order, 2);
+            g.disc(p, size * 0.88f, d.role, d.z, order, d.priority), g.disc(p, size * 0.72f, Role::Shade, d.z, order + 1, 3), g.disc(p, size * 0.64f, d.role, d.z, order + 2, 2);
+            for (int i = 0; i < 5; ++i) g.disc(at(turn + i * 72, 0.2f), size * 0.14f, Role::Shade, d.z, order + 3, 3);  // holes
+            g.disc(p, size * 0.17f, Role::BgA, d.z, order + 3, 2), g.disc(p, size * 0.07f, d.role, d.z, order + 4, 3);
+        }
+
+        void clockFace(Vec p, float size, Rng& r) {
+            if (taken(p.x, p.y)) return;
+            auto at = [&](float angle, float far) { return Vec {p.x + std::cos(angle) * size * far, p.y + std::sin(angle) * size * far}; };
+            g.disc(p, size, Role::Far, kFar, -34, 1), g.disc(p, size * 0.88f, Role::Sun, kFar, -33, 1), g.disc(p, size * 0.84f, Role::Far, kFar, -32, 1);
+            for (int i = 0; i < 12; ++i) g.stroke(at(i * kPi / 6, i % 3 ? 0.36f : 0.31f), at(i * kPi / 6, 0.395f), size * (i % 3 ? 0.014f : 0.028f), Role::Sun, kFar, -31, 2);
+            for (auto [length, width] : {std::pair {0.22f, 0.03f}, {0.31f, 0.018f}}) g.stroke(p, at(r.range(0, 2 * kPi), length), size * width, Role::Sun, kFar, -30, 1);
+            g.disc(p, size * 0.07f, Role::Sun, kFar, -29, 2);
+            if (glow > 0.05f) g.orb(p, std::min(size * 1.3f, 300.f), Role::Light, kMid, -10, 1);
+        }
+
+        void airship(Vec p, float size, Rng& r) {
+            float const side = r.chance(0.5f) ? 1.f : -1.f;
+            if (taken(p.x, p.y)) return;
+            for (bool down : {false, true}) g.triangle(side > 0 ? p.x - size * 0.62f : p.x + size * 0.36f, down ? p.y - size * 0.22f : p.y, size * 0.26f, size * 0.22f, side > 0, down, Role::BgA, kMid, 39, 2);
+            oval(p, size, size * 0.4f, Role::Mid, kMid, 40, 1);
+            for (float k : {0.72f, 0.38f}) oval(p, size * k, size * 0.4f, Role::Shade, kMid, 41, 3), oval(p, size * (k - 0.05f), size * 0.4f, Role::Mid, kMid, 42, 3);  // seams
+            oval({p.x, p.y + size * 0.1f}, size * 0.6f, size * 0.1f, Role::Shine, kMid, 43, 3);
+            for (float k : {-0.14f, 0.14f}) g.rect(p.x + k * size - 0.7f, p.y - size * 0.3f, p.x + k * size + 0.7f, p.y - size * 0.15f, Role::Mid, kMid, 40, 3);
+            g.rect(p.x - size * 0.2f, p.y - size * 0.38f, p.x + size * 0.2f, p.y - size * 0.27f, Role::Mid, kMid, 41, 2);
+            for (int k = -1; k <= 1; ++k) g.disc({p.x + k * size * 0.11f, p.y - size * 0.32f}, size * 0.05f, Role::Sun, kMid, 42, 3);
+        }
+
+        /// Pipes over the ground with joints, and a valve or a gauge here and there
+        void pipes(Rng r, Depth const& d) {
+            for (float y : {16.f, 38.f}) {
+                g.rect(x0, y, x1, y + 10, d.role, d.z, 6, 2), g.rect(x0, y + 6, x1, y + 7.6f, Role::BgA, d.z, 7, 3), g.rect(x0, y, x1, y + 2.6f, Role::Shade, d.z, 7, 3);
+                for (float x = x0 + r.range(20, 60); x < x1 - 14; x += r.range(62, 120)) {
+                    float const kind = r.unit(), px = x + 24;
+                    g.rect(x - 4, y - 2.4f, x + 4, y + 12.4f, d.role, d.z, 8, 2), g.rect(x - 4, y - 2.4f, x - 2.6f, y + 12.4f, Role::BgA, d.z, 9, 3);
+                    if (kind < 0.25f) g.rect(px - 1.3f, y + 8, px + 1.3f, y + 20, d.role, d.z, 8, 3), g.ring({px, y + 24}, 15, Role::Sun, d.z, 9, 3), g.disc({px, y + 24}, 4, Role::Sun, d.z, 9, 3);
+                    else if (kind < 0.45f) g.disc({px, y + 17}, 17, d.role, d.z, 8, 3), g.disc({px, y + 17}, 12.5f, Role::Line, d.z, 9, 3), g.stroke({px, y + 17}, {px + 3.5f, y + 20.5f}, 1.2f, Role::Near, d.z, 10, 3);
+                }
+            }
+            along(d, r.fork(9), 120, 250, [&](float x, Rng&, Depth const&) { g.rect(x - 5, -2, x + 5, 44, d.role, d.z, 5, 2), g.rect(x + 1, -2, x + 5, 44, Role::Shade, d.z, 5, 3); });
+        }
+
+        /// A picture of 11 by 8 pixels. Pixels next to each other become one object.
+        void pixels(Vec p, std::array<uint16_t, 8> const& rows, float u, Role role, int8_t z, int order) {
+            if (taken(p.x, p.y)) return;
+            for (int y = 0; y < 8; ++y) for (int x = 0; x < 11;) {
+                auto on = [&](int c) { return c < 11 && (rows[static_cast<size_t>(y)] >> (10 - c) & 1); };
+                if (!on(x)) { ++x; continue; }
+                int e = x;
+                while (on(e)) ++e;
+                g.rect(p.x + (x - 5.5f) * u, p.y + (3 - y) * u, p.x + (e - 5.5f) * u, p.y + (4 - y) * u + 0.2f, role, z, order, 2);
+                x = e;
+            }
+        }
+
+        void drips(Rng r, Depth const& d) {
+            g.rect(x0, ceiling - 6, x1, ceiling + 75, Role::Sun, d.z, 8, 1);
+            for (float x = x0 + 6; x < x1 - 6;) {
+                float const w = r.range(9, 20), h = r.chance(0.3f) ? r.range(50, 110) : r.range(10, 42), low = ceiling - 6 - h;
+                if (!taken(x, low)) {
+                    g.rect(x - w / 2, low, x + w / 2, ceiling, Role::Sun, d.z, 8, 2), g.disc({x, low}, w, Role::Sun, d.z, 8, 2);
+                    g.rect(x - w * 0.28f, low + 2, x - w * 0.1f, ceiling - 8, Role::Shine, d.z, 9, 3);
+                    if (h > 55) oval({x, low - 20}, w * 0.55f, w * 0.8f, Role::Sun, d.z, 8, 3);
+                }
+                x += w + r.range(2, 22);
+            }
+        }
+
+        void barrel(float x, float y, float h, Depth const& d, int order, Rng& r) {
+            if (taken(x, y + h / 2)) return;
+            float const w = h * 0.72f;
+            g.rect(x - w / 2, y - 2, x + w / 2, y + h, d.role, d.z, order, 2), g.rect(x + w * 0.18f, y - 2, x + w / 2, y + h, Role::Shade, d.z, order + 2, 3);
+            for (float k : {0.06f, 0.5f, 0.95f}) g.rect(x - w * 0.54f, y + h * k - 1.6f, x + w * 0.54f, y + h * k + 1.6f, d.role, d.z, order + 3, 2);
+            for (bool right : {false, true}) g.triangle(right ? x : x - w * 0.22f, y + h * 0.58f, w * 0.22f, h * 0.28f, right, false, Role::Sun, d.z, order + 4, 2);  // a warning
+            g.rect(x - 0.8f, y + h * 0.67f, x + 0.8f, y + h * 0.78f, Role::Near, d.z, order + 5, 3);
+            if (r.chance(0.5f)) oval({x - w * 0.1f, y + h}, w * 0.7f, 5, Role::Sun, d.z, order + 5, 3), g.rect(x - w * 0.34f, y + h * 0.7f, x - w * 0.18f, y + h, Role::Sun, d.z, order + 5, 3);
+        }
+
+        void lightning(Vec p, float length, Rng& r) {
+            bool const free = !taken(p.x, p.y - length / 2);
+            if (free && glow > 0.05f) g.orb({anchor(p.x), level(p.y - length * 0.4f)}, 290, Role::Light, kMid, -12, 1);
+            float w = 5.5f;
+            for (float y = 0; y < length;) {
+                float const step = r.range(18, 36);
+                Vec const q {p.x + r.range(-26, 26), p.y - step}, s {q.x + r.range(-34, 34), q.y - r.range(14, 30)}, e {s.x + r.range(-14, 14), s.y - r.range(10, 22)};
+                bool const branch = r.chance(0.4f);
+                if (free) {
+                    g.stroke(p, q, w + 3, Role::BgA, kFar, -8, 2), g.stroke(p, q, w, Role::Line, kFar, -7, 1);
+                    if (branch) g.stroke(q, s, w * 0.5f, Role::Line, kFar, -7, 3), g.stroke(s, e, w * 0.35f, Role::Line, kFar, -7, 3);
+                }
+                p = q, y += step, w *= 0.9f;
+            }
+        }
+
+        void waves(Depth const& d, float height, Rng r) {
+            g.rect(x0, -15, x1, height * 0.7f, d.role, d.z, 20, 1);
+            for (float x = x0; x < x1; x += 44 * d.scale + 14) {
+                if (taken(x, 20)) continue;
+                float const w = r.range(50, 74) * d.scale + 18, h = height * r.range(0.5f, 1.05f), angle = r.range(14, 30), y = height * r.range(0.2f, 0.6f);
+                shard({x, height * 0.5f}, w, h, angle, d, 18);
+                g.rect(x - w * 0.3f, y, x + w * 0.1f, y + 1.4f, Role::Shine, d.z, 22, 3);
+                for (int k = 0; k < 3; ++k) {  // foam
+                    Vec const p {x + h * 0.4f + r.range(-8, 8), height * 0.5f + h * 0.9f + r.range(-5, 8)};
+                    g.disc(p, r.range(2, 6), Role::Line, d.z, 23, 3);
+                }
+            }
+        }
+
+        void lighthouse(float x, float h, Depth const& d, int order) {
+            if (taken(x, h)) return;
+            for (int i = 0; i < 5; ++i) {
+                float const half = 17 - i * 1.75f;
+                g.rect(x - half, i * h * 0.16f - 2, x + half, (i + 1) * h * 0.16f - 1.9f, i % 2 ? Role::BgA : d.role, d.z, order, d.priority);
+            }
+            g.rect(x - 14, h * 0.8f, x + 14, h * 0.83f, d.role, d.z, order + 1, 2), g.rect(x - 8, h * 0.83f, x + 8, h * 0.94f, Role::Line, d.z, order + 1, 2);
+            for (bool right : {false, true}) g.triangle(right ? x : x - 11, h * 0.94f, 11, h * 0.08f, right, false, d.role, d.z, order + 1, 2);
+            g.rect(x + 2, -2, x + 10, h * 0.8f, Role::Shade, d.z, order + 2, 3);
+            if (glow < 0.05f) return;
+            for (float side : {-1.f, 1.f}) g.strip(kGradient, 30, 20, {x, h * 0.885f - 7}, {x, h * 0.885f + 7}, {side, 0}, 170, Role::Light, kMid, -10, 2);
+            g.orb({x, h * 0.885f}, 90, Role::Light, kMid, -9, 2);
+        }
+
+        void rainbow(float x) {
+            if (taken(x, 100)) return;
+            constexpr std::array colours {Role::Detail, Role::Sun, Role::Line, Role::BgA};
+            for (int i = 0; i < 4; ++i) for (int k = 0; k < 3; ++k) g.ring({x, 35}, 300.f - i * 22 - k * 6, colours[static_cast<size_t>(i)], kFar, -42, 2);
+        }
+
+        /// Grass on a rock that floats, with a temple or trees on it
+        void island(Vec p, float w, Depth const& d, int order, Rng& r) {
+            if (taken(p.x, p.y)) return;
+            for (int i = -2; i <= 2; ++i) shard({p.x + i * w * 0.17f, p.y + 2}, w * 0.28f, w * (0.52f - std::abs(i) * 0.12f) * r.range(0.85f, 1.1f), 180 + i * -4.f, d, order + 2 - std::abs(i));
+            oval({p.x, p.y + 1}, w, w * 0.2f, Role::Detail, d.z, order + 6, 1), oval({p.x - w * 0.06f, p.y + w * 0.035f}, w * 0.8f, w * 0.09f, Role::Shine, d.z, order + 7, 3);
+            for (float k = -0.4f; k < 0.42f; k += 0.1f) g.triangle(p.x + k * w, p.y - w * 0.13f, w * 0.05f, w * 0.1f, r.chance(0.5f), true, Role::Detail, d.z, order + 6, 3);
+            if (r.chance(0.5f)) {
+                for (int k = -1; k <= 1; ++k) g.rect(p.x + k * w * 0.13f - 2, p.y + w * 0.05f, p.x + k * w * 0.13f + 2, p.y + w * 0.29f, Role::Line, d.z, order + 8, 2);
+                g.rect(p.x - w * 0.2f, p.y + w * 0.28f, p.x + w * 0.2f, p.y + w * 0.32f, Role::Line, d.z, order + 9, 2);
+                for (bool right : {false, true}) g.triangle(right ? p.x : p.x - w * 0.21f, p.y + w * 0.32f, w * 0.21f, w * 0.1f, right, false, Role::Line, d.z, order + 9, 2);
+            } else for (float k : {-0.2f, 0.16f}) {
+                g.rect(p.x + k * w - 1.5f, p.y + w * 0.05f, p.x + k * w + 1.5f, p.y + w * 0.22f, d.role, d.z, order + 7, 2);
+                for (Vec v : {Vec {-0.06f, 0.25f}, Vec {0.06f, 0.25f}, Vec {0, 0.32f}}) g.disc({p.x + (k + v.x) * w, p.y + v.y * w}, w * 0.15f, Role::Detail, d.z, order + 8, 2);
+            }
+        }
+
+        void colonnade(float x, float h, int columns, Depth const& d, int order) {
+            if (taken(x, h)) return;
+            float const step = h * 0.34f, half = (columns - 1) * step / 2, w = h * 0.12f, beam = half + h * 0.13f;
+            for (int i = 0; i < columns; ++i) {
+                float const cx = x - half + i * step;
+                g.rect(cx - w / 2, -2, cx + w / 2, h * 0.84f, Role::Line, d.z, order, 1), g.rect(cx + w * 0.12f, -2, cx + w / 2, h * 0.84f, Role::Shade, d.z, order + 1, 3);
+                for (float k : {-0.2f, 0.02f}) g.rect(cx + k * w, 4, cx + k * w + 0.8f, h * 0.8f, Role::Shade, d.z, order + 1, 3);
+                g.rect(cx - w * 0.8f, h * 0.8f, cx + w * 0.8f, h * 0.85f, Role::Line, d.z, order + 2, 2);
+            }
+            g.rect(x - beam, h * 0.85f, x + beam, h * 0.94f, Role::Line, d.z, order + 2, 1), g.rect(x - beam, h * 0.85f, x + beam, h * 0.87f, Role::Shade, d.z, order + 3, 3);
+            for (bool right : {false, true}) g.triangle(right ? x : x - beam, h * 0.94f, beam, h * 0.2f, right, false, Role::Line, d.z, order + 2, 2);
+            g.disc({x, h * 1.01f}, h * 0.08f, Role::Sun, d.z, order + 4, 3);
+        }
+
+        /// A sea of clouds over the ground
+        void cloudBank(Depth const& d, float height, Rng r) {
+            for (float x = x0; x < x1 + 30; x += 34 * d.scale + 12) {
+                float const size = r.range(54, 92) * d.scale + 14, y = height * r.range(0.3f, 0.95f) - size * 0.25f;
+                if (taken(x, 20)) continue;
+                g.disc({x, y}, size, d.z == kFar ? Role::Far : Role::Cloud, d.z, 30, 1);
+                g.disc({x - size * 0.1f, y + size * 0.12f}, size * 0.62f, Role::Shine, d.z, 31, 3);
+            }
+        }
+
+        /// Striped cloth with a flag on top
+        void tent(float x, float w, float h, Depth const& d, int order, Rng& r) {
+            if (taken(x, h * 0.6f)) return;
+            auto const cloth = d.z == kFar ? d.role : Role::Detail;
+            float const wall = h * 0.42f, stripe = w * 0.12f;
+            for (int i = 0; i < 7; ++i) g.rect(x + (i - 3.5f) * stripe, -2, x + (i - 2.5f) * stripe, wall, i % 2 ? Role::Line : cloth, d.z, order, 1);
+            for (bool right : {false, true}) {  // stripes that run to the top
+                int layer = order + 2;
+                for (float k : {0.5f, 0.36f, 0.21f, 0.07f}) {
+                    g.triangle(right ? x : x - w * k, wall, w * k, h - wall, right, false, layer % 2 == order % 2 ? cloth : Role::Line, d.z, layer, k > 0.4f ? 1 : 2);
+                    ++layer;
+                }
+                g.triangle(right ? x : x - w * 0.1f, -2, w * 0.1f, wall * 0.8f, right, false, Role::Shade, d.z, order + 1, 2), g.triangle(right ? x : x - w * 0.07f, -2, w * 0.07f, wall * 0.64f, right, false, Role::Sun, d.z, order + 1, 2);
+            }
+            g.triangle(x, wall, w / 2, h - wall, true, false, Role::Shade, d.z, order + 6, 3);
+            for (int i = 0; i < 9; ++i) g.disc({x + (i - 4) * w / 9, wall}, w / 9, Role::Sun, d.z, order + 5, 2);  // the edge of the roof
+            bool const left = r.chance(0.5f);
+            g.rect(x - 1, h - 2, x + 1, h + 17, cloth, d.z, order + 1, 2);
+            g.triangle(left ? x - 14 : x + 1, h + 7, 13, 9, !left, false, Role::Detail, d.z, order + 2, 3);
+            if (glow > 0.05f) g.orb({x, wall * 0.5f}, w * 0.8f, Role::Light, d.z, -10, 3);
+        }
+
+        void ferrisWheel(Vec p, float size) {
+            if (taken(p.x, p.y)) return;
+            constexpr std::array colours {Role::Detail, Role::Sun, Role::Line};
+            for (float side : {-1.f, 1.f}) g.stroke(p, {p.x + side * size * 0.3f, -4}, 5, Role::Far, kFar, -28, 1);
+            for (float k : {1.f, 0.96f, 0.7f}) g.ring(p, size * k, Role::BgA, kFar, -30, 1);
+            for (int i = 0; i < 12; ++i) {
+                float const a = i * kPi / 6;
+                Vec const q {p.x + std::cos(a) * size * 0.49f, p.y + std::sin(a) * size * 0.49f};
+                auto const colour = colours[static_cast<size_t>(i % 3)];
+                if (i < 6) g.stroke(p, q, 1.3f, Role::BgA, kFar, -30, 2), g.stroke(p, {2 * p.x - q.x, 2 * p.y - q.y}, 1.3f, Role::BgA, kFar, -30, 2);
+                g.rect(q.x - size * 0.045f, q.y - size * 0.1f, q.x + size * 0.045f, q.y - size * 0.02f, colour, kFar, -26, 2), g.disc({q.x, q.y - size * 0.025f}, size * 0.09f, colour, kFar, -26, 2);
+                g.disc(q, 4, Role::Line, kFar, -25, 3);
+            }
+            g.disc(p, size * 0.1f, Role::Sun, kFar, -25, 2);
+            if (glow > 0.05f) g.orb(p, std::min(size * 1.4f, 300.f), Role::Haze, kMid, -10, 2);
+        }
+
+        void balloons(float x, float h, Depth const& d, int order, Rng& r) {
+            if (taken(x, h)) return;
+            for (int i = 0, n = 2 + r.below(3); i < n; ++i) {
+                Vec const p {x + (i - n / 2.f + 0.5f) * 19, h + r.range(-12, 14)};
+                float const s = r.range(17, 24);
+                auto const colour = i % 3 == 0 ? Role::Detail : i % 3 == 1 ? Role::Sun : Role::BgA;
+                g.stroke({x, -2}, {p.x, p.y - s * 0.6f}, 0.9f, Role::Line, d.z, order, 3);
+                oval(p, s, s * 1.2f, colour, d.z, order + 1 + i * 3, 2), oval({p.x - s * 0.2f, p.y + s * 0.26f}, s * 0.2f, s * 0.36f, Role::Shine, d.z, order + 2 + i * 3, 3, 25);
+                g.triangle(p.x - 2.5f, p.y - s * 0.68f, 5, 4, false, false, colour, d.z, order + 1 + i * 3, 3);
+            }
+        }
+
+        /// Little flags on a rope, high above the ground
+        void garlands(Rng r) {
+            for (float x = x0; x < x1 - 60; x += 180) {
+                float const y = 265, sag = r.range(22, 40), e = std::min(x + 180, x1);
+                Vec p {x, y};
+                for (int i = 1; i <= 9; ++i) {
+                    float const t = i / 9.f;
+                    Vec const q {x + (e - x) * t, y - 4 * sag * t * (1 - t)};
+                    auto const colour = i % 3 == 0 ? Role::Detail : i % 3 == 1 ? Role::Sun : Role::BgA;
+                    if (!taken(q.x, q.y)) {
+                        g.stroke(p, q, 1.4f, Role::Line, kMid, 34, 2);
+                        float const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+                        for (bool right : {false, true}) g.triangle(right ? mx : mx - 6, my - 14, 6, 14, right, true, colour, kMid, 33, 3);
+                    }
+                    p = q;
+                }
+            }
+        }
+
         /// The sign for nothing: a circle with a line through it
         void nullSign(Vec p, float size, Role role, int8_t z, int order, uint8_t priority) {
             if (taken(p.x, p.y)) return;
@@ -1002,7 +1707,10 @@ namespace {
                 Vec p {rng.range(x0 + 60, x1 - 60), rng.range(low, high)};
                 float s = rng.range(0.6f, 1.2f);
                 if (taken(p.x, p.y)) continue;
-                for (Vec v : {Vec {-34, 0}, Vec {-12, 11}, Vec {14, 8}, Vec {36, -1}}) g.disc({p.x + v.x * s, p.y + v.y * s}, 34 * s, Role::Cloud, kFar, -30, 2);
+                for (Vec v : {Vec {-34, 0}, Vec {-12, 11}, Vec {14, 8}, Vec {36, -1}}) {
+                    g.disc({p.x + v.x * s, p.y + v.y * s}, 34 * s, Role::Cloud, kFar, -30, 2);
+                    g.disc({p.x + (v.x - 3) * s, p.y + (v.y + 4) * s}, 19 * s, Role::Shine, kFar, -29, 4);
+                }
                 g.rect(p.x - 36 * s, p.y - 16.5f * s, p.x + 38 * s, p.y - 2 * s, Role::Cloud, kFar, -30, 2);
             }
         }
