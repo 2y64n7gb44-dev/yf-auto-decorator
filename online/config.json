@@ -27,7 +27,8 @@
     "tower": "player",
     "newgrounds-music": "player",
     "platformer-parts": "player",
-    "room-ship": "player"
+    "room-ship": "player",
+    "community-themes": "player"
   },
   "keys": [{
     "id": "301673c4",
