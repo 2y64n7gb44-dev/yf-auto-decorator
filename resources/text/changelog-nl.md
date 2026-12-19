@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.5 (beta)
+- **Twee nieuwe thema's**, ideeën uit de Discord (eerst voor beta): **Slaughter**, helemaal rood met zwarte blokken, zagen, haken en krassen, en **Tidal Wave**, een zonnig strand met palmen en reusachtige golven.
+- Allebei hebben ze een eigen baas: **The Slaughterer** en de **Tidal Shark**.
+
 ## v2.0.4 (beta)
 - **Bug opgelost**: de Deco Blocks stonden niet bij de objecten in de editor als GitHub niet te bereiken was, bijvoorbeeld zonder internet of net na het installeren. Alles wat voor alle spelers open is, is er nu altijd.
 - Als een andere mod de tabbladen met objecten opnieuw maakt, worden de Deco Blocks teruggezet.

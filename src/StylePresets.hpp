@@ -12,13 +12,13 @@ namespace yfad {
     enum class Backdrop : uint8_t {
         City, Mountains, Snow, Forest, Hills, Spires, Volcano, Factory, Circuit, Retro, Cosmos, Rings, Shards, Panels, Bokeh, Prison,
         Ocean, Candy, Graveyard, Village, Desert, Void, Liminal, Circles, Hearts,
-        Jungle, Castle, Cave, Sakura, Clockwork, Arcade, Toxic, Storm, Heaven, Circus
+        Jungle, Castle, Cave, Sakura, Clockwork, Arcade, Toxic, Storm, Heaven, Circus, Slaughter, Tide
     };
 
     /// What the inside of a block looks like
     enum class Interior : uint8_t {
         Plain, Tiles, Panels, Bricks, Facets, Circuit, Ribs, Cracks, Frames, Stripes, Soil, Lattice, Rails, Hearts,
-        Stones, Gems, Gears, Pixels, Bubbles, Planks, Diamonds, Bolts, Clouds
+        Stones, Gems, Gears, Pixels, Bubbles, Planks, Diamonds, Bolts, Clouds, Slashes, Swell
     };
 
     /// What runs along the top edge of a block
@@ -50,11 +50,12 @@ namespace yfad {
         Support support;
     };
 
-    constexpr int kBuiltinStyles = 31;
+    constexpr int kBuiltinStyles = 33;
     constexpr int kNewStyles = 12;  // the styles from here on are the ones of version 1.6.5
     constexpr int kCommunityStyles = 19;  // asked for by players: Nine Circles and Final Fantasy
     constexpr int kMoreStyles = 21;  // from Jungle to Circus, of version 2.0.3
-    /// Modern ... Circus, in the order of the style bits in the object table.
+    constexpr int kRequestedStyles = 31;  // ideas of players: Slaughter and Tidal Wave
+    /// Modern ... Tidal Wave, in the order of the style bits in the object table.
     std::array<StyleDef, kBuiltinStyles> const& builtinStyles();
     int styleIndex(std::string const& key);  // -1 when unknown
 

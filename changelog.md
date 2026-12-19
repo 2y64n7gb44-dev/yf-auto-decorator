@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.5 (beta)
+- **Two new themes**, ideas from the Discord (beta first): **Slaughter**, all red with black blocks, saws, hooks and scratches, and **Tidal Wave**, a sunny beach with palms and gigantic waves.
+- Both have a boss of their own: **The Slaughterer** and the **Tidal Shark**.
+
 ## v2.0.4 (beta)
 - **Bug fix**: the Deco Blocks were missing from the objects in the editor when GitHub could not be reached, for example without internet or right after installing. Everything that is open to all players now always shows up.
 - If another mod builds the object tabs again, the Deco Blocks are put back.

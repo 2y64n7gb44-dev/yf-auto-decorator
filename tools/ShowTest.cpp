@@ -280,7 +280,7 @@ namespace {
                 then(1.5f, [this] { press("generate"); m_hold = true; m_waited = 0; this->waitBuilt(0); });
                 then(0.1f, [this] { devRecordStop(); });
                 film("space");
-                for (int style = 20; style < kBuiltinStyles; ++style) { theme(style); generate(); film(builtinStyles()[style].key); }
+                for (int style = std::getenv("YFAD_FROM") ? std::atoi(std::getenv("YFAD_FROM")) : 20; style < kBuiltinStyles; ++style) { theme(style); generate(); film(builtinStyles()[style].key); }
                 theme(15);
                 then(0.6f, [this] { devRecordStart(devOut() + "/deco_remove", 30 * 8); });
                 then(1.f, [this] { press("remove"); });

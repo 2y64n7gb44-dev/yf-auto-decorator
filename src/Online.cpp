@@ -59,6 +59,7 @@ namespace {
         {"macro", "Save a macro (.gdr) of a built level", std::nullopt},
         {"community-themes", "Themes: Nine Circles, Final Fantasy", std::nullopt},
         {"more-themes", "10 more themes: Jungle to Circus", std::nullopt},
+        {"requested-themes", "Themes: Slaughter, Tidal Wave", std::nullopt},
     }};
 
     struct State {

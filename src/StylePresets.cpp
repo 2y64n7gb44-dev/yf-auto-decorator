@@ -163,6 +163,16 @@ namespace yfad {
              3.0f, true, 0.3f, 0.5f, 0.4f, 0.8f, 0.6f, 0.5f, 0.9f, 0.5f,
              {P::Checker, P::Plain}, {B::Circus},
              {I::Diamonds, I::Stripes}, Trim::Tabs, Support::Pillar},
+            {"slaughter", "Slaughter", "Everything is red: black blocks, saws, hooks and long scratches.",
+             {{{{12,2,4},{52,6,10},{255,34,38},{176,10,18},{255,150,140},{255,14,22},{104,4,10},{190,8,18}}}, {150,4,14}, {52,0,6}},
+             2.5f, false, 0.8f, 0.9f, 0.4f, 0.4f, 0.6f, 0.8f, 0.7f, 0.5f,
+             {P::Plain, P::Scatter}, {B::Slaughter},
+             {I::Slashes, I::Cracks}, Trim::Drips, Support::Chains},
+            {"tidal-wave", "Tidal Wave", "A sunny beach with palms, and gigantic waves that roll over it.",
+             {{{{8,64,108},{18,100,150},{242,253,255},{70,206,220},{255,220,130},{120,224,255},{18,122,186},{130,214,244}}}, {122,208,242}, {236,206,146}},
+             2.5f, false, 0.6f, 0.5f, 0.4f, 0.4f, 1.0f, 0.5f, 0.7f, 0.4f,
+             {P::Plain, P::Scatter}, {B::Tide},
+             {I::Swell, I::Bubbles}, Trim::Snow, Support::None},
         }};
         return styles;
     }

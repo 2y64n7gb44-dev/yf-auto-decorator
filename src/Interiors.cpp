@@ -466,6 +466,34 @@ namespace {
         }
     }
 
+    /// Claws went over it: long scratches, three at a time
+    void slashes(Pen& p, float detail, float glow, Rng& rng) {
+        int const n = std::max(1, static_cast<int>(p.reach() / 85 * (0.6f + detail)));
+        for (int i = 0; i < n; ++i) {
+            float const h = std::min(p.h - 14, rng.range(30, 74)), lean = h * rng.range(0.35f, 0.6f), y = rng.range(7, p.h - 7 - h), x = p.reach() * (i + rng.range(0.2f, 0.6f)) / n;
+            for (int k = 0; k < 3; ++k) {
+                float const cut = k == 1 ? 0.f : h * 0.14f;
+                Vec const a {x + k * 9.f + lean * cut / h, y + cut}, b {x + k * 9.f + lean * (1 - cut / h), y + h - cut}, m {(a.x + b.x) / 2, (a.y + b.y) / 2};
+                if (!p.inside(a, 5) || !p.inside(b, 5) || (p.symmetric() && b.x > p.reach() - 2)) continue;
+                p.stroke(a, b, 1.6f, Role::Detail, 11), p.stroke({(a.x + m.x) / 2, (a.y + m.y) / 2}, {(b.x + m.x) / 2, (b.y + m.y) / 2}, 3.4f, Role::Line, 12);
+                if (k == 1 && glow > 0.2f) p.light(m.x, m.y, 60, Role::Glow);
+            }
+        }
+    }
+
+    /// Rows of rolling waves, lighter towards the top
+    void swell(Pen& p, float detail, Rng& rng) {
+        float const length = 30;
+        int row = 0;
+        for (float y = 13; y < p.h - 12; y += 17, ++row) {
+            float const phase = rng.range(0, 6.28f);
+            auto at = [&](float x) { return Vec {x, y + std::sin(phase + x * 2 * kPi / length) * 3.4f}; };
+            Role const role = row % 3 == 1 ? Role::Detail : Role::Tile;
+            for (float x = 7; x + 7.5f < p.reach() + 1; x += 7.5f) p.stroke(at(x), at(x + 7.5f), row % 3 == 1 ? 2.f : 4.5f, role, 10 + row % 2, 2);
+            if (rng.chance(0.3f + 0.5f * detail)) p.disc(rng.range(12, std::max(13.f, p.reach() - 8)), y + 8, rng.range(2.5f, 5), Role::Line, 12);
+        }
+    }
+
     /// What every large block gets: small corners, and light that falls across it
     void finish(Pen& p, Interior design, float detail, Rng rng) {
         if (detail < 0.35f) return;
@@ -542,6 +570,8 @@ namespace {
             case Interior::Diamonds: diamonds(p, detail); break;
             case Interior::Bolts: bolts(p, detail, glow, rng); break;
             case Interior::Clouds: cloudy(p, rng); break;
+            case Interior::Slashes: slashes(p, detail, glow, rng); break;
+            case Interior::Swell: swell(p, detail, rng); break;
             case Interior::Tiles:
             case Interior::Plain: break;
         }

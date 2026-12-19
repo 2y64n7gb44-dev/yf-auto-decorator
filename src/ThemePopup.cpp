@@ -7,7 +7,7 @@ using namespace geode::prelude;
 
 namespace yfad {
     bool themeAllowed(int style) {
-        return style < kNewStyles || online::allowed(style < kCommunityStyles ? online::Feature::Themes : style < kMoreStyles ? online::Feature::CommunityThemes : online::Feature::MoreThemes);
+        return style < kNewStyles || online::allowed(style < kCommunityStyles ? online::Feature::Themes : style < kMoreStyles ? online::Feature::CommunityThemes : style < kRequestedStyles ? online::Feature::MoreThemes : online::Feature::RequestedThemes);
     }
 
     CCNode* themePicture(Palette const& palette, CCSize size) {

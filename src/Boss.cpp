@@ -8,7 +8,7 @@ namespace {
     // One for every theme, in the order of builtinStyles()
     enum class Kind {
         Cube, Spirit, Monolith, Machine, Skull, Demon, Phoenix, Golem, Alien, Treant, Drone, Furnace, Octopus, Cupcake, Pumpkin, Snowman, Pharaoh, Eye, Door, Rings, Heart,
-        Tiki, Knight, Geode, Oni, Owl, Ghost, Slime, Cloud, Angel, Clown, Count
+        Tiki, Knight, Geode, Oni, Owl, Ghost, Slime, Cloud, Angel, Clown, Butcher, Shark, Count
     };
     static_assert(static_cast<int>(Kind::Count) == kBuiltinStyles);
     constexpr size_t kKinds = static_cast<size_t>(Kind::Count);
@@ -47,6 +47,8 @@ namespace {
         {"Thunder Cloud", {25, 4}, {96, 110, 140}, {140, 156, 188}, {255, 238, 110}},
         {"Sun Guardian", {19, 6}, {255, 244, 214}, {255, 196, 72}, {110, 190, 255}},
         {"Evil Clown", {22, 14}, {255, 238, 226}, {70, 110, 240}, {255, 226, 90}},
+        {"The Slaughterer", {24, 8}, {120, 8, 16}, {206, 200, 206}, {255, 96, 80}},
+        {"Tidal Shark", {34, 16}, {74, 122, 158}, {226, 242, 250}, {255, 232, 110}},
     }};
 
     /// Where the boss hangs: from the player, and above the ground
@@ -667,6 +669,35 @@ namespace {
                 eyes(eye.x, eye.y, 25);
                 for (int i = -2; i < 2; ++i) g.stroke({i * 16.f, -38 + i * i * 4.5f}, {(i + 1) * 16.f, -38 + (i + 1) * (i + 1) * 4.5f}, 14, Role::Line, z, 20, 0), g.stroke({i * 14.f, -36 + i * i * 4.f}, {(i + 1) * 14.f, -36 + (i + 1) * (i + 1) * 4.f}, 6, Role::Accent, z, 21, 0);
                 oval({0, -6}, 29, 29, Role::Line, 24), oval({0, -6}, 22, 22, Role::Light, 25);
+                break;
+            case Kind::Butcher:
+                glow(280);
+                for (float side : {-1.f, 1.f}) {  // an arm with a cleaver
+                    g.stroke({side * 40, -18}, {side * 72, -34}, 17, Role::Line, z, 0, 0), g.stroke({side * 40, -18}, {side * 72, -34}, 9, Role::Fill, z, 1, 0);
+                    g.stroke({side * 72, -42}, {side * 76, 2}, 11, Role::Line, z, 1, 0);
+                    g.rect(side * 80 - 21, -2, side * 80 + 21, 54, Role::Line, z, 2, 0), g.rect(side * 80 - 16, 3, side * 80 + 16, 49, Role::Detail, z, 3, 0), g.rect(side * 80 - 16, 3, side * 80 + 16, 9, Role::Shine, z, 4, 0), oval({side * 72, 41}, 8, 8, Role::Line, 4);
+                    for (auto [w, role, o] : {std::tuple {18.f, Role::Line, 0}, {10.f, Role::Detail, 2}}) g.stroke({side * 34, 42}, {side * 54, 62}, w, role, z, o, 0), g.stroke({side * 54, 60}, {side * 46, 88}, w * 0.66f, role, z, o, 0);  // horns
+                }
+                for (int i = -3; i <= 3; ++i) spike(i * 17.f, -50 + std::abs(i) * 9.f, 21, 25, false, Role::Line, 2);
+                oval({0, 4}, 118, 112, Role::Line, 3), oval({0, 4}, 108, 102, Role::Fill, 4);
+                for (int i = -1; i <= 1; ++i) g.stroke({i * 9.f - 8, 34}, {i * 9.f + 8, 55}, 3, Role::Line, z, 6, 0);
+                eyes(eye.x, eye.y, 27);
+                g.rect(-38, -36, 38, -13, Role::Line, z, 20, 0);
+                for (int i = -3; i <= 3; ++i) spike(i * 10.f, -26, 10, 11, false, Role::Detail, 21), spike(i * 10.f + 5, -35, 9, 10, true, Role::Detail, 21);
+                break;
+            case Kind::Shark:
+                glow(270);
+                spike(0, 46, 52, 48, true, Role::Line, 0), spike(0, 46, 38, 36, true, Role::Fill, 1);  // the fin
+                for (float side : {-1.f, 1.f}) {
+                    for (auto [w, role, o] : {std::tuple {26.f, Role::Line, 0}, {17.f, Role::Fill, 1}}) g.stroke({side * 46, -4}, {side * 76, -30}, w, role, z, o, 0), g.stroke({side * 72, -27}, {side * 88, -48}, w * 0.55f, role, z, o, 0);
+                }
+                oval({0, 4}, 138, 112, Role::Line, 2), oval({0, 4}, 129, 103, Role::Fill, 3), oval({0, -15}, 104, 64, Role::Detail, 4);
+                for (float side : {-1.f, 1.f}) for (int k = 0; k < 3; ++k) g.stroke({side * (53 - k * 1.5f), 7.f - k * 8}, {side * (44 - k * 1.5f), 4.f - k * 8}, 2.4f, Role::Line, z, 5, 0);
+                eyes(eye.x, eye.y, 22);
+                oval({0, -19}, 82, 46, Role::Line, 20), oval({0, -27}, 40, 17, Role::Accent, 21);
+                for (int i = -3; i <= 3; ++i) spike(i * 10.f, -14 + std::abs(i) * -1.5f, 10, 13, false, Role::Shine, 22);
+                for (int i = -2; i <= 2; ++i) spike(i * 11.f, -40 + std::abs(i) * 2.f, 9, 10, true, Role::Shine, 22);
+                for (float side : {-1.f, 1.f}) oval({side * 7, 24}, 4, 6, Role::Line, 20);
                 break;
             case Kind::Count: break;
             case Kind::Machine:

@@ -174,7 +174,7 @@ namespace yfad {
             }
             if (item["styles"].isArray()) {
                 for (auto const& style : item["styles"]) {
-                    if (int i = styleIndex(style.asString().unwrapOr("")); i >= 0) def.styles |= 1 << i;
+                    if (int i = styleIndex(style.asString().unwrapOr("")); i >= 0) def.styles |= uint64_t {1} << i;
                 }
             } else def.styles = AllStyles;
             def.base = static_cast<Role>(std::max(0, roleFromName(item["color"].asString().unwrapOr("detail"))));

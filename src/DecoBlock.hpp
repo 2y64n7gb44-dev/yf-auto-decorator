@@ -7,7 +7,7 @@
 namespace yfad::decoblock {
     constexpr int kGroup = 9957;
     /// One more group for each style. 9952-9954 belonged to styles that are gone.
-    constexpr int groupOfStyle(int style) { return style < kNewStyles ? 9940 + style : style < kMoreStyles ? 9930 + style - kNewStyles : 9920 + style - kMoreStyles; }
+    constexpr int groupOfStyle(int style) { return style < kNewStyles ? 9940 + style : style < kMoreStyles ? 9930 + style - kNewStyles : style < kRequestedStyles ? 9920 + style - kMoreStyles : 9910 + style - kRequestedStyles; }
     struct Kind { int id; char const* image; char const* name; float w, h; };
     constexpr std::array<Kind, 6> kKinds {{
         {211, "deco-block.png"_spr, "Deco Block", 30, 30},

@@ -990,6 +990,68 @@ namespace {
                     }
                     break;
                 }
+                case Backdrop::Slaughter: {
+                    sun(middle(light), light.range(134, 150), light.range(150, 185), false, light);
+                    along(kFarthest, rng.fork(1), 120, 210, [&](float x, Rng& r, Depth const& d) {  // the hall
+                        float const w = r.range(20, 34);
+                        g.rect(x - w / 2, -2, x + w / 2, ceiling + 75, d.role, d.z, 4, d.priority), g.rect(x + w * 0.15f, -2, x + w / 2, ceiling + 75, Role::Shade, d.z, 5, 3);
+                        for (int side : {-1, 1}) g.stroke({x, ceiling - 88}, {x + side * 62.f, ceiling - 8}, 7, d.role, d.z, 4, 2);
+                    });
+                    for (auto const& layer : {kMiddle, kNearest}) along(layer, rng.fork(10 + layer.salt), 14 * layer.scale + 8, 38 * layer.scale + 10, [&](float x, Rng& r, Depth const& d) {
+                        float const h = (r.chance(0.2f) ? r.range(90, 140) : r.range(26, 70)) * d.scale;
+                        shard({x, -8}, r.range(18, 34) * d.scale + 5, h, r.range(-22, 22), d, r.below(3) * 2);
+                    });
+                    along(kMiddle, rng.fork(30), 16, 34, [&](float x, Rng& r, Depth const& d) {
+                        shard({x, ceiling + 6}, r.range(20, 36), r.chance(0.2f) ? r.range(70, 110) : r.range(22, 56), 180 + r.range(-18, 18), d, r.below(3) * 2);
+                    });
+                    along(kMiddle, rng.fork(40), 90, 210, [&](float x, Rng& r, Depth const& d) {
+                        float const length = r.range(80, 190), y = ceiling - 10 - length;
+                        chain(x, ceiling, length, d, 12);
+                        for (int k = 0; k < 6; ++k) {  // the hook
+                            float const a = (100 - k * 46) * kPi / 180, b = (100 - (k + 1) * 46) * kPi / 180;
+                            g.stroke({x + std::cos(a) * 11, y - 12 + std::sin(a) * 11}, {x + std::cos(b) * 11, y - 12 + std::sin(b) * 11}, 5.f - k * 0.6f, d.role, d.z, 12, 2);
+                        }
+                    });
+                    along(kNearest, rng.fork(41), 170, 330, [&](float x, Rng& r, Depth const& d) { saw({x, r.range(-6, 14)}, r.range(62, 108), r); });
+                    for (int i = per(150); i > 0; --i) {  // scratches in the air
+                        Vec const p {rng.range(x0 + 40, x1 - 60), rng.range(70, 270)};
+                        float const length = rng.range(40, 85);
+                        if (!taken(p.x, p.y)) for (int k = 0; k < 3; ++k) g.stroke({p.x + k * 11.f, p.y - (k == 1 ? 7.f : 0.f)}, {p.x + k * 11.f + length * 0.5f, p.y + length + (k == 1 ? 7.f : 0.f)}, k == 1 ? 2.6f : 1.6f, Role::BgA, kFar, 30, 3);
+                    }
+                    fog(rng.fork(8), per(200));
+                    break;
+                }
+                case Backdrop::Tide: {
+                    sun(middle(light), light.range(140, 152), light.range(70, 95), false, light);
+                    clouds(rng.fork(6), 210, 320);
+                    g.rect(x0, -15, x1, 62, Role::Far, kFar, 0, 1);  // the sea, up to the horizon
+                    for (int i = per(26); i > 0; --i) {
+                        float const x = rng.range(x0, x1), y = rng.range(6, 59), w = rng.range(10, 34);
+                        if (!taken(x, y)) g.rect(x - w / 2, y, x + w / 2, y + 1.1f, i % 3 ? Role::Shine : Role::Sun, kFar, 1, 3);
+                    }
+                    for (int i = 0, n = per(620); i < n; ++i) tide(x0 + (x1 - x0) * (i + rng.range(0.3f, 0.7f)) / n, rng.range(165, 215), kFarthest, 6);
+                    for (int i = 0, n = per(430); i < n; ++i) tide(x0 + (x1 - x0) * (i + rng.range(0.1f, 0.9f)) / n, rng.range(70, 120), kMiddle, 24);
+                    waves(kMiddle, 30, rng.fork(2));
+                    for (float x = x0; x < x1 + 40; x += 62) {  // the beach
+                        float const h = rng.range(20, 34);
+                        if (!taken(x, 8)) oval({x, 0}, 130, h + 5, Role::Line, kNear, 2, 2), oval({x, -2}, 128, h, Role::Accent, kNear, 3, 1);
+                    }
+                    along(kNearest, rng.fork(4), 130, 280, [&](float x, Rng& r, Depth const& d) {
+                        float const kind = r.unit();
+                        if (kind < 0.5f) palm(x, r.range(90, 150), d, 8, r);
+                        else if (kind < 0.75f) parasol(x, r.range(40, 54), r);
+                        else {  // a surfboard in the sand
+                            float const h = r.range(38, 52), lean = r.range(-12, 12);
+                            oval({x, h * 0.42f}, 13, h, Role::Line, d.z, 8, 2, lean), oval({x, h * 0.42f}, 10, h - 4, Role::Detail, d.z, 9, 2, lean), oval({x, h * 0.42f}, 2, h - 8, Role::Line, d.z, 10, 3, lean);
+                        }
+                    });
+                    for (int i = per(170); i > 0; --i) {  // gulls
+                        Vec const p {rng.range(x0 + 30, x1 - 30), rng.range(170, 310)};
+                        float const w = rng.range(7, 13);
+                        if (!taken(p.x, p.y)) for (float side : {-1.f, 1.f}) g.stroke(p, {p.x + side * w * 0.55f, p.y + w * 0.45f}, 1.8f, Role::Line, kMid, 40, 3), g.stroke({p.x + side * w * 0.55f, p.y + w * 0.45f}, {p.x + side * w, p.y + w * 0.2f}, 1.4f, Role::Line, kMid, 40, 3);
+                    }
+                    break;
+                }
                 case Backdrop::Prison: {
                     for (auto const& layer : {kFarthest, kMiddle}) along(layer, rng.fork(layer.salt), 130 * layer.scale + 20, 210 * layer.scale + 20, [&](float x, Rng& r, Depth const& d) {
                         float w = 34 * d.scale;
@@ -1016,6 +1078,63 @@ namespace {
         }
 
         // ------------------------------------------------------------ larger props
+        /// A round saw, partly in the ground
+        void saw(Vec p, float size, Rng& r) {
+            if (taken(p.x, p.y)) return;
+            float const turn = r.range(0, 30);
+            for (int i = 0; i < 12; ++i) {
+                float const a = (turn + i * 30) * kPi / 180;
+                shard({p.x + std::cos(a) * size * 0.4f, p.y + std::sin(a) * size * 0.4f}, size * 0.22f, size * 0.2f, 90 - (turn + i * 30) - 24, {kNear, Role::Near, 1, 0, 2}, 20);
+            }
+            g.disc(p, size * 0.9f, Role::Near, kNear, 22, 1), g.ring(p, size * 0.7f, Role::BgA, kNear, 23, 3), g.disc(p, size * 0.3f, Role::BgA, kNear, 23, 2), g.disc(p, size * 0.13f, Role::Near, kNear, 24, 3);
+        }
+
+        /// A gigantic wave that is about to fall over to the right
+        void tide(float x, float h, Depth const& d, int order) {
+            if (taken(x, h * 0.5f) || takenColumn(x - h, x + h * 0.8f)) return;
+            constexpr std::array back {Vec {-1.5f, 0}, Vec {-1.15f, 0.13f}, Vec {-0.8f, 0.34f}, Vec {-0.48f, 0.62f}, Vec {-0.2f, 0.86f}, Vec {0.04f, 0.97f}};
+            constexpr std::array face {Vec {0.04f, 0.97f}, Vec {0.1f, 0.68f}, Vec {0.2f, 0.4f}, Vec {0.36f, 0.19f}, Vec {0.6f, 0.06f}, Vec {0.92f, 0}};
+            auto at = [&](Vec v) { return Vec {x + v.x * h, v.y * h}; };
+            auto slope = [&](Vec p, Vec q) {  // what is under a line
+                float const low = std::min(p.y, q.y);
+                if (low > 0.5f) g.rect(p.x, -4, q.x, low + 0.3f, d.role, d.z, order, d.priority);
+                g.triangle(p.x, low, q.x - p.x, std::abs(q.y - p.y), p.y > q.y, false, d.role, d.z, order, d.priority);
+            };
+            for (size_t i = 0; i + 1 < back.size(); ++i) slope(at(back[i]), at(back[i + 1])), slope(at(face[i]), at(face[i + 1]));
+            constexpr std::array lip {Vec {-0.1f, 0.9f}, Vec {0.1f, 0.93f}, Vec {0.28f, 0.89f}, Vec {0.42f, 0.79f}, Vec {0.5f, 0.66f}, Vec {0.52f, 0.54f}};
+            for (size_t i = 0; i + 1 < lip.size(); ++i) {
+                float const w = h * (0.17f - i * 0.028f);
+                Vec const p = at(lip[i]), q = at(lip[i + 1]);
+                g.stroke(p, q, w, d.role, d.z, order, d.priority), g.disc(q, w * 0.96f, d.role, d.z, order, d.priority);
+                g.stroke({p.x + w * 0.12f, p.y + w * 0.34f}, {q.x + w * 0.3f, q.y + w * 0.24f}, h * 0.022f, Role::Line, d.z, order + 3, 2);
+            }
+            for (float k : {0.62f, 0.8f, 0.94f}) for (size_t i = 1; i + 1 < back.size(); ++i) {  // the water that is pulled up
+                Vec const p = at({back[i].x * k - 0.02f, back[i].y * k * 0.94f}), q = at({back[i + 1].x * k - 0.02f, back[i + 1].y * k * 0.94f});
+                g.stroke(p, q, h * 0.02f, k > 0.9f ? Role::Detail : Role::Shine, d.z, order + 2, 3);
+            }
+            Rng foam(static_cast<uint64_t>(std::lround(x * 7)) + 11);
+            for (int i = 0; i < 16; ++i) {
+                float const t = i / 15.f * (lip.size() - 1.01f);
+                size_t const n = static_cast<size_t>(t);
+                Vec const p = at(lip[n]), q = at(lip[n + 1]);
+                g.disc({p.x + (q.x - p.x) * (t - n) + h * 0.03f + foam.range(-3, 3), p.y + (q.y - p.y) * (t - n) + h * (0.075f - t * 0.012f) + foam.range(-3, 3)}, h * foam.range(0.035f, 0.085f), Role::Line, d.z, order + 4, 2);
+            }
+            for (int i = 0; i < 12; ++i) g.disc(at({foam.range(0.3f, 1.05f), foam.range(0.01f, 0.13f)}), h * foam.range(0.04f, 0.11f), Role::Line, d.z, order + 4, 2);  // where it breaks
+            for (int i = 0; i < 9; ++i) g.disc(at({foam.range(0.3f, 0.85f), foam.range(0.5f, 1.06f)}), foam.range(1.5f, 4), Role::Line, d.z, order + 4, 3);
+        }
+
+        void parasol(float x, float h, Rng& r) {
+            if (taken(x, h)) return;
+            float const w = h * 1.5f, lean = r.range(-0.12f, 0.12f) * h;
+            g.stroke({x, -2}, {x + lean, h}, 2.4f, Role::Line, kNear, 8, 2);
+            for (int i = 0; i < 6; ++i) {  // striped cloth
+                float const l = x + lean + (i - 3) * w / 6, up = h * 0.34f * (i < 3 ? (i + 1) / 3.f : (6 - i) / 3.f), before = h * 0.34f * (i < 3 ? i / 3.f : (5 - i) / 3.f), low = std::min(up, before);
+                Role const role = i % 2 ? Role::Line : Role::Detail;
+                if (low > 0.5f) g.rect(l, h * 0.8f, l + w / 6, h * 0.8f + low, role, kNear, 10, 2);
+                g.triangle(l, h * 0.8f + low, w / 6, std::abs(up - before), i >= 3, false, role, kNear, 10, 2);
+            }
+        }
+
         /// A leaf with a vein, from its stalk outwards
         void leaf(Vec p, float length, float angle, Role role, int8_t z, int order, uint8_t priority) {
             float const rad = angle * kPi / 180;

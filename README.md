@@ -77,7 +77,7 @@ In `online/config.json` staan alleen hashes van keys, nooit de keys zelf of spel
 ## Gebruiken
 
 1. Open je level in de editor en klik op de ronde blauwe knop met de spiraal, linksboven naast ongedaan maken.
-2. Kies een thema met de pijlen of met **Search Themes** (19 thema's, plus 12 voor beta-testers, zoals Jungle, Castle, Arcade en Circus, waaronder Aqua, Candy, Halloween, Christmas, Desert, NULL en Nullscapes), zet de schuiven goed en klik op **Generate Decoration**.
+2. Kies een thema met de pijlen of met **Search Themes** (19 thema's, plus 14 voor beta-testers, zoals Slaughter, Tidal Wave, Jungle, Castle, Arcade en Circus, waaronder Aqua, Candy, Halloween, Christmas, Desert, NULL en Nullscapes), zet de schuiven goed en klik op **Generate Decoration**.
 3. Sla je level gewoon op. De decoratie bestaat uit normale GD-objecten.
 
 | Knop | Wat het doet |
