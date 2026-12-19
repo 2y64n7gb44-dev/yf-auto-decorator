@@ -10,6 +10,7 @@
 #include "PlatformerPlayer.hpp"
 #include "../src/MusicSelector.hpp"
 #include "../src/Macro.hpp"
+#include "../src/DecoBlock.hpp"
 #include <fstream>
 #include <map>
 
@@ -30,9 +31,42 @@ namespace {
         bool m_hold = false;
         std::string m_kind;
 
+        static std::string env(char const* name, char const* other) { auto v = std::getenv(name); return v ? v : other; }
+        Popup* top() {
+            Popup* found = nullptr;
+            for (auto node : CCArrayExt<CCNode*>(scene()->getChildren())) if (auto popup = typeinfo_cast<Popup*>(node)) found = popup;
+            return found;
+        }
+        template <class T> static void collect(CCNode* node, std::vector<T*>& out) {
+            for (auto child : CCArrayExt<CCNode*>(node->getChildren())) {
+                if (!child->isVisible()) continue;
+                if (auto hit = typeinfo_cast<T*>(child)) out.push_back(hit);
+                else collect(child, out);
+            }
+        }
+        /// Presses switch number `n` of the popup on top
+        void flip(size_t n) {
+            std::vector<Toggler*> all;
+            if (auto popup = top()) collect(popup, all);
+            if (n < all.size()) all[n]->toggle(true);
+            log::info("show: switch {} of {}", n, all.size());
+        }
+        void slide(size_t n, float value) {
+            std::vector<SliderNode*> all;
+            if (auto popup = top()) collect(popup, all);
+            if (n >= all.size()) return log::warn("show: {} sliders", all.size());
+            all[n]->setValue(value * 100);
+            if (auto label = typeinfo_cast<CCLabelBMFont*>(all[n]->getUserObject("value"_spr))) label->setString(fmt::format("{:.0f}%", value * 100).c_str());
+        }
+        void write(char const* id, std::string const& text) {
+            if (auto input = typeinfo_cast<TextInput*>(scene()->getChildByIDRecursive(id))) input->setString(text, true);
+            else log::warn("show: no field {}", id);
+        }
         CCScene* scene() { return CCDirector::get()->getRunningScene(); }
         void press(char const* id) {
             if (auto item = typeinfo_cast<CCMenuItem*>(scene()->getChildByIDRecursive(id))) item->activate();
+            else if (auto toggler = typeinfo_cast<Toggler*>(scene()->getChildByIDRecursive(id))) toggler->toggle(true);
+            else if (auto button = typeinfo_cast<Button*>(scene()->getChildByIDRecursive(id))) button->activate();
             else log::warn("show: no button {}", id);
         }
         void closeTop() {
@@ -132,6 +166,82 @@ namespace {
                     run.input = [](BotStep const& s) { return s.y < 160; };
                     botPlay({run}, [](size_t, BotResult const& r) { log::info("show: seen to {}", r.x); }, [this] { this->finish(); });
                 });
+                later(1.f);
+                return;
+            }
+            if (m_kind == "custom") {
+                // Every screen with choices, each in a recording of its own
+                auto from = [this](std::string name) { then(0.9f, [name] { devRecordStart(devOut() + "/custom_" + name, 30 * 60); }); };
+                auto stop = [this](float wait) { then(wait, [] { devRecordStop(); }); };
+                auto flips = [this](std::vector<size_t> list) { for (auto n : list) then(0.35f, [this, n] { flip(n); }); };
+                then(5.f, [this] { DecoratorPopup::open(LevelEditorLayer::get()); });
+                from("themes");
+                then(0.8f, [this] { press("next-theme"); });
+                for (int i = 0; i < 4; ++i) then(0.5f, [this] { press("next-theme"); });
+                then(0.5f, [this] { press("search-themes"); });
+                then(1.6f, [this] { press("style-13"); });
+                stop(1.2f);
+                from("sliders");
+                for (int n = 0; n < 5; ++n) for (int k = 0; k <= 12; ++k) then(k ? 0.033f : 0.25f, [this, n, k] { slide(n, n % 2 ? 0.9f - k * 0.055f : 0.15f + k * 0.065f); });
+                then(0.5f, [this] { press("symmetry"); });
+                then(0.5f, [this] { press("no-hitbox"); });
+                then(0.5f, [this] { press("spikes"); });
+                stop(1.2f);
+                then(0.2f, [this] { press("build-level"); });
+                from("build");
+                then(0.5f, [this] { write("length", "90"); });
+                then(0.6f, [this] { flip(1); });
+                for (size_t n : {4, 6, 2}) then(0.4f, [this, n] { flip(n); });
+                stop(1.2f);
+                for (std::string id : {"parts", "effects", "extras"}) {
+                    then(0.2f, [this, id] { press(id.c_str()); });
+                    from(id);
+                    if (id == "parts") for (char const* part : {"part-36", "part-1022", "part-35", "mode-2", "all-off", "part-1333", "part-84", "part-10", "mode-4"}) then(0.45f, [this, part] { press(part); });
+                    else if (id == "extras") { then(0.5f, [this] { press("boss-2"); }); then(0.6f, [this] { press("boss-1"); }); flips({1, 2, 3}); }
+                    else flips({1, 3, 4, 6, 8, 9, 2});
+                    stop(0.9f);
+                    then(0.2f, [this] { closeTop(); });
+                }
+                then(0.3f, [this] { press("game-song"); });
+                from("songs");
+                stop(2.5f);
+                then(0.2f, [this] { closeTop(); });
+                then(0.3f, [this] { press("beat"); });
+                from("beat");
+                then(0.8f, [this] { press("mode-1"); });
+                then(0.8f, [this] { press("mode-2"); });
+                stop(1.2f);
+                then(0.2f, [this] { closeTop(); });
+                then(0.3f, [this] { press("platformer"); });
+                from("platformer");
+                for (char const* kind : {"obby", "only-up", "boss", "ship-boss", "tower", "rooms"}) then(0.55f, [this, kind] { press(fmt::format("kind-{}", kind).c_str()); });
+                then(0.6f, [this] { write("rooms-count", "25"); });
+                then(0.6f, [this] { press("moving"); });
+                then(0.6f, [this] { press("music-from"); });
+                then(0.6f, [this] { write("seed", "12345"); });
+                stop(1.2f);
+                for (int i = 0; i < 3; ++i) then(0.4f, [this] { closeTop(); });
+                // Deco Blocks in one level, every group with a style of its own
+                then(0.5f, [] {
+                    auto editor = LevelEditorLayer::get();
+                    currentConfig() = GenerationConfig::forStyle(8);
+                    currentConfig().seed = 4;
+                    int group = 0;
+                    for (int style : {13, 7, 14, 9}) {
+                        decoblock::nextStyle() = style;
+                        for (int c = 0; c < 6; ++c) for (int r = 0; r < (group % 2 ? 3 : 2); ++r) if (auto o = editor->createObject(211, {105.f + group * 225 + c * 30, 105.f + (group % 2 ? 60 : 0) + r * 30}, false)) decoblock::mark(editor, o);
+                        ++group;
+                    }
+                    decoblock::nextStyle() = -1;
+                    editor->m_editorUI->deselectAll();
+                    editor->m_editorUI->setVisible(false);
+                    editor->m_objectLayer->setScale(0.58f);
+                    editor->m_objectLayer->setPosition({10, 70});
+                });
+                from("deco");
+                then(1.6f, [this] { GenerationJob::start(LevelEditorLayer::get(), currentConfig(), [](size_t, size_t) {}, [](JobResult const&) {}); });
+                stop(3.5f);
+                then(0.5f, [this] { this->finish(); });
                 later(1.f);
                 return;
             }
@@ -365,7 +475,7 @@ namespace {
                 later(1.f);
                 return;
             }
-            then(1.5f, [this] { if (!std::getenv("YFAD_STILLS")) devRecordStart(devOut() + "/show_" + m_kind, 30 * 120); });
+            then(1.5f, [this] { if (!std::getenv("YFAD_STILLS")) devRecordStart(devOut() + "/show_" + m_kind + env("YFAD_KIND", ""), 30 * 120); });
             bool const plat = m_kind == "platformer";
             then(0.8f, [this, plat] {
                 currentConfig().style = plat ? 9 : 8, currentConfig().custom = false;  // Nature, Space
@@ -374,8 +484,8 @@ namespace {
             then(2.0f, [this] { press("build-level"); });
             if (plat) {
                 then(1.6f, [this] { press("platformer"); });
-                then(1.6f, [this] { press("kind-rooms"); });
-                then(1.4f, [this] { press("difficulty-2"); });
+                then(1.6f, [this] { press(("kind-" + env("YFAD_KIND", "rooms")).c_str()); });
+                then(1.4f, [this] { press(("difficulty-" + env("YFAD_LEVEL_NO", "2")).c_str()); });
             } else {
                 then(2.0f, [this] { press("difficulty-4"); });
             }

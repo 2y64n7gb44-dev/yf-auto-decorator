@@ -65,12 +65,17 @@ class $modify(DecoratorMenuLayer, MenuLayer) {
 
 class $modify(DecoratorEditorUI, EditorUI) {
     struct Fields {
-        std::vector<CreateMenuItem*> decoButtons;  // in the first tab of the build menu
+        std::vector<Ref<CreateMenuItem>> decoButtons;  // in the first tab of the build menu
         int decoActive = 0;                        // object of the one that is chosen
     };
 
     void setupCreateMenu() {
         EditorUI::setupCreateMenu();
+        this->addDecoBlocks();
+    }
+
+    void addDecoBlocks() {
+        m_fields->decoButtons.clear();
         if (!yfad::online::allowed(yfad::online::Feature::DecoBlock)) return;
         auto bar = m_createButtonBars ? typeinfo_cast<EditButtonBar*>(m_createButtonBars->firstObject()) : nullptr;
         if (!bar || !bar->m_buttonArray) return;
@@ -92,6 +97,20 @@ class $modify(DecoratorEditorUI, EditorUI) {
         bar->reloadItems(manager->getIntGameVariable("0049"), manager->getIntGameVariable("0050"));
     }
 
+    /// Other mods may build the tabs again after us. Then the Deco Blocks are put back.
+    void checkDecoBlocks(float) {
+        if (!yfad::online::allowed(yfad::online::Feature::DecoBlock)) return;
+        auto bar = m_createButtonBars ? typeinfo_cast<EditButtonBar*>(m_createButtonBars->firstObject()) : nullptr;
+        if (!bar || !bar->m_buttonArray) return;
+        if (!m_fields->decoButtons.empty() && bar->m_buttonArray->containsObject(m_fields->decoButtons.front())) return;
+        log::info("The Deco Blocks were not in the build menu; adding them again");
+        this->addDecoBlocks();
+        this->nameDecoBlocks();
+    }
+    void nameDecoBlocks() {
+        for (auto const& button : m_fields->decoButtons) button->setID(fmt::format("{}/deco-{}", Mod::get()->getID(), button->m_objectID));
+    }
+
     void onDecoBlock(CCObject* sender) {
         // The plain objects have the same ids; choosing the other one is not switching it off.
         auto kind = yfad::decoblock::kindOf(static_cast<CreateMenuItem*>(sender)->m_objectID);
@@ -103,7 +122,8 @@ class $modify(DecoratorEditorUI, EditorUI) {
     }
 
     void onCreateButton(CCObject* sender) {
-        if (!ranges::contains(m_fields->decoButtons, static_cast<CreateMenuItem*>(sender)) && std::exchange(m_fields->decoActive, 0)) m_selectedObjectIndex = 0;
+        bool const own = std::any_of(m_fields->decoButtons.begin(), m_fields->decoButtons.end(), [&](auto const& b) { return b.data() == sender; });
+        if (!own && std::exchange(m_fields->decoActive, 0)) m_selectedObjectIndex = 0;
         EditorUI::onCreateButton(sender);
     }
 
@@ -127,7 +147,8 @@ class $modify(DecoratorEditorUI, EditorUI) {
         if (!EditorUI::init(layer)) return false;
         yfad::editor::resetSession();
         // Other mods give every build button a name of their own.
-        for (auto button : m_fields->decoButtons) button->setID(fmt::format("{}/deco-{}", Mod::get()->getID(), button->m_objectID));
+        this->nameDecoBlocks();
+        this->scheduleOnce(schedule_selector(DecoratorEditorUI::checkDecoBlocks), 0.1f);
         yfad::decoblock::Overlay::attach(layer);
 
         auto icon = yfad::textures::frame("d_spiral_01_001.png");

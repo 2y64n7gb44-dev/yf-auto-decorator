@@ -1,5 +1,9 @@
 # Changelog
 
+## Volgende versie
+- **Bug opgelost**: de Deco Blocks stonden niet bij de objecten in de editor als GitHub niet te bereiken was, bijvoorbeeld zonder internet of net na het installeren. Alles wat voor alle spelers open is, is er nu altijd.
+- Als een andere mod de tabbladen met objecten opnieuw maakt, worden de Deco Blocks teruggezet.
+
 ## v2.0.3 (beta)
 - **Tien nieuwe thema's** (eerst alleen voor beta): **Jungle**, **Castle**, **Crystal Cave**, **Sakura**, **Steampunk**, **Arcade**, **Toxic**, **Storm**, **Cloud Kingdom** en **Circus**. Elk met een eigen landschap, eigen blokken en een eigen baas: Tiki Mask, Dark Knight, Crystal Heart, Red Oni, Clockwork Owl, Pixel Ghost, Slime King, Thunder Cloud, Sun Guardian en Evil Clown.
 - **Meer detail in elk thema**: negen nieuwe soorten blokken, licht en schaduw op bomen, bergen, gebouwen en wolken, stof in het licht, stenen op de grond, en fijnere randen, slopes en spikes.

@@ -30,30 +30,30 @@ namespace {
         {"build-level", "Build Level", Rank::Player},
         {"auto-music", "Auto Music", Rank::Player},
         {"beat-sync", "Clicks on the beat", Rank::Player},
-        // Without a rank: beta playtesters first
-        {"deco-block", "Deco Block", std::nullopt},
-        {"only-background", "Only Background", std::nullopt},
-        {"no-hitbox", "Blocks without hitbox", std::nullopt},
-        {"deco-layer", "Choose the layer", std::nullopt},
-        {"song-id", "Build on a song ID", std::nullopt},
-        {"new-builder", "New level builder", std::nullopt},
-        {"game-song", "Choose a main game song", std::nullopt},
-        {"triggers", "Trigger effects", std::nullopt},
-        {"themes", "New themes", std::nullopt},
-        {"route", "Show route", std::nullopt},
-        {"gets-harder", "Gets harder", std::nullopt},
-        {"random-name", "Random name", std::nullopt},
-        {"jukebox", "Jukebox songs (NONG)", std::nullopt},
-        {"boss-fight", "Boss fight", std::nullopt},
-        {"daily", "Daily challenge", std::nullopt},
-        {"song-beat", "Better beat sync", std::nullopt},
-        {"song-lists", "NCS and saved songs", std::nullopt},
-        {"new-boss", "New boss every time", std::nullopt},
-        {"platformer", "Platformer levels", std::nullopt},
-        {"changelog", "Changelog in the menu", std::nullopt},
-        {"beat-tap", "Tap the beat yourself", std::nullopt},
-        {"tower", "Platformer: Tower", std::nullopt},
-        {"newgrounds-music", "Auto music from Newgrounds", std::nullopt},
+        // Open to everyone; also without an answer of GitHub. Without a rank: beta playtesters first.
+        {"deco-block", "Deco Block", Rank::Player},
+        {"only-background", "Only Background", Rank::Player},
+        {"no-hitbox", "Blocks without hitbox", Rank::Player},
+        {"deco-layer", "Choose the layer", Rank::Player},
+        {"song-id", "Build on a song ID", Rank::Player},
+        {"new-builder", "New level builder", Rank::Player},
+        {"game-song", "Choose a main game song", Rank::Player},
+        {"triggers", "Trigger effects", Rank::Player},
+        {"themes", "New themes", Rank::Player},
+        {"route", "Show route", Rank::Player},
+        {"gets-harder", "Gets harder", Rank::Player},
+        {"random-name", "Random name", Rank::Player},
+        {"jukebox", "Jukebox songs (NONG)", Rank::Player},
+        {"boss-fight", "Boss fight", Rank::Player},
+        {"daily", "Daily challenge", Rank::Player},
+        {"song-beat", "Better beat sync", Rank::Player},
+        {"song-lists", "NCS and saved songs", Rank::Player},
+        {"new-boss", "New boss every time", Rank::Player},
+        {"platformer", "Platformer levels", Rank::Player},
+        {"changelog", "Changelog in the menu", Rank::Player},
+        {"beat-tap", "Tap the beat yourself", Rank::Player},
+        {"tower", "Platformer: Tower", Rank::Player},
+        {"newgrounds-music", "Auto music from Newgrounds", Rank::Player},
         {"platformer-parts", "Platformer: choose orbs and pads", std::nullopt},
         {"room-ship", "Rooms with a ship", std::nullopt},
         {"macro", "Save a macro (.gdr) of a built level", std::nullopt},
@@ -295,6 +295,9 @@ namespace {
     Rank needed(Feature feature) {
         auto const& info = kFeatures[static_cast<size_t>(feature)];
         auto const& config = state().config;
+#ifdef YFAD_DEVTOOLS
+        if (std::getenv("YFAD_OFFLINE")) return info.start.value_or(Rank::Beta);  // as if GitHub never answered
+#endif
         if (config.isObject() && config["features"].isObject()) {
             if (auto rank = rankFrom(config["features"][info.id].asString().unwrapOr(""))) return *rank;
         }

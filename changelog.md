@@ -1,5 +1,9 @@
 # Changelog
 
+## Next version
+- **Bug fix**: the Deco Blocks were missing from the objects in the editor when GitHub could not be reached, for example without internet or right after installing. Everything that is open to all players now always shows up.
+- If another mod builds the object tabs again, the Deco Blocks are put back.
+
 ## v2.0.3 (beta)
 - **Ten new themes** (beta first): **Jungle**, **Castle**, **Crystal Cave**, **Sakura**, **Steampunk**, **Arcade**, **Toxic**, **Storm**, **Cloud Kingdom** and **Circus**. Each has its own scenery, blocks and boss: Tiki Mask, Dark Knight, Crystal Heart, Red Oni, Clockwork Owl, Pixel Ghost, Slime King, Thunder Cloud, Sun Guardian and Evil Clown.
 - **More detail in every theme**: nine new kinds of block designs, light and shade on trees, mountains, buildings and clouds, dust in the light, stones on the ground, and finer edges, slopes and spikes.
