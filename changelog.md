@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.8
+- Keys can now be made, used and switched off on a phone as well. A computer is no longer needed.
+- New rank **Admin**: a beta playtester who can also make beta keys, in the new **Admin Menu**.
+
 ## v2.0.7
 - **Macro fixed**: it clicked later and later during a level and then crashed. It now clicks at the right place instead of the right time, and when it does crash it tries again with slightly different clicks.
 - **Save .gdr** now plays the level first, and saves the clicks of the run that reached the end.

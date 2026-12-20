@@ -68,7 +68,7 @@ namespace yfad {
         int m_kind = 0;
     };
 
-    /// Who can use which feature, and all keys. Only for devs.
+    /// Who can use which feature, and all keys, for devs. An admin only sees the beta keys they made.
     class DevMenu : public geode::Popup {
     public:
         static DevMenu* open();
@@ -89,8 +89,10 @@ namespace yfad {
         void onReadFeedback(cocos2d::CCObject* sender);
         void onCloseFeedback(cocos2d::CCObject* sender);
         void loadFeedback();
+        void loadKeys();
 
         std::vector<online::Feedback> m_feedback;
+        std::vector<online::Key> m_keys;  // as shown
 
         cocos2d::CCNode* m_list = nullptr;
         cocos2d::CCMenu* m_listMenu = nullptr;
@@ -99,6 +101,6 @@ namespace yfad {
         cocos2d::CCMenu* m_makeMenu = nullptr;
         cocos2d::CCLabelBMFont* m_status = nullptr;
         int m_tab = 0, m_page = 0;
-        bool m_busy = false;
+        bool m_busy = false, m_admin = false;
     };
 }

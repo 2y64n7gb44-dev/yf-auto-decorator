@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.8
+- Keys maken, gebruiken en uitzetten kan nu ook op een telefoon. Een computer is niet meer nodig.
+- Nieuwe rank **Admin**: een betatester die ook beta keys kan maken, in het nieuwe **Adminmenu**.
+
 ## v2.0.7
 - **Macro gerepareerd**: hij klikte tijdens een level steeds later en ging dan dood. Hij klikt nu op de juiste plek in plaats van op de juiste tijd, en als hij toch doodgaat probeert hij het opnieuw met iets andere kliks.
 - **Save .gdr** speelt het level nu eerst, en bewaart de kliks van de poging die het einde haalde.

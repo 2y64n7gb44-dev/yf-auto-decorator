@@ -1,11 +1,13 @@
 #pragma once
 #include <Geode/Geode.hpp>
 
-// Updates, ranks and features. Everything public is read from the GitHub repository of the mod.
-// Only its owner can change it: the dev menu writes through the GitHub CLI that is signed in on this
-// computer, so the mod never sees or stores a token.
+// Updates, ranks and features. The features and the first keys are read from the GitHub repository of the mod.
+// Features are changed through the GitHub CLI that is signed in on this computer, so the mod never sees or
+// stores a token. Keys are made by a small server that knows who may do that from their own key, so that
+// works on a phone as well.
 namespace yfad::online {
-    enum class Rank : uint8_t { Player, Beta, Dev };
+    /// An admin is a beta playtester who can make beta keys.
+    enum class Rank : uint8_t { Player, Beta, Admin, Dev };
     char const* rankName(Rank rank);  // as shown
     char const* rankId(Rank rank);    // as stored
 
@@ -35,16 +37,20 @@ namespace yfad::online {
 
     /// Reads the features and keys again.
     void refresh(Done done);
-    /// A beta key only works for the player it was made for, a dev key only on the first computer.
+    /// A beta or admin key only works for the player it was made for, a dev key only on the first device.
     void useKey(std::string key, Done done);
     void forgetKey();
 
     // -------------------------------------------------------------- dev menu
+    /// The keys this player may switch on and off: all of them for a dev, for an admin those they made.
+    std::vector<Key> ownKeys();
+    /// Reads which keys those are, with the names they were made for.
+    void listKeys(Done done);
     /// Makes a key and gives it back; it cannot be read again later.
     void makeKey(Rank rank, std::string player, Done done);
     void setKeyEnabled(std::string id, bool enabled, Done done);
     void setFeature(Feature feature, Rank rank, Done done);
-    /// The player a key was made for, as remembered on this computer.
+    /// The player a key was made for, if that is known here.
     std::string keyLabel(std::string const& id);
 
     // -------------------------------------------------------------- updates

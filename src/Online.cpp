@@ -19,6 +19,12 @@ namespace yfad::online {
 namespace {
     constexpr auto kRepo = "ikbenyfer/yf-auto-decorator";
     constexpr auto kConfigPath = "online/config.json";
+    std::string keyServer() {
+#ifdef YFAD_DEVTOOLS
+        if (auto url = std::getenv("YFAD_KEYSERVER")) return url;
+#endif
+        return "https://autobuild-keys.pages.dev";
+    }
 #if GEODE_COMP_GD_VERSION >= 22091
     constexpr auto kPackage = "yf.auto-decorator.geode";
 #else
@@ -65,8 +71,9 @@ namespace {
     }};
 
     struct State {
-        matjson::Value config = matjson::Value::object();
+        matjson::Value config = matjson::Value::object(), made = matjson::Value::object();  // from GitHub, and from the key server
         std::vector<Key> keys;
+        std::map<std::string, std::string> names;  // of the keys this player may change
         Rank rank = Rank::Player;
         std::optional<Update> update;
         bool restart = false;
@@ -74,7 +81,7 @@ namespace {
     };
 
     std::optional<Rank> rankFrom(std::string_view id) {
-        for (auto r : {Rank::Player, Rank::Beta, Rank::Dev}) if (id == rankId(r)) return r;
+        for (auto r : {Rank::Player, Rank::Beta, Rank::Admin, Rank::Dev}) if (id == rankId(r)) return r;
         return std::nullopt;
     }
 
@@ -108,10 +115,9 @@ namespace {
 #endif
     }
 
-    std::vector<Key> readKeys(matjson::Value const& config) {
-        std::vector<Key> out;
+    void readKeys(matjson::Value const& config, std::vector<Key>& out) {
         auto list = config.get("keys");
-        if (list.isErr() || !list.unwrap().isArray()) return out;
+        if (list.isErr() || !list.unwrap().isArray()) return;
         for (auto const& v : list.unwrap()) {
             Key k;
             k.id = v["id"].asString().unwrapOr("");
@@ -123,6 +129,18 @@ namespace {
             k.rank = *rank;
             out.push_back(std::move(k));
         }
+    }
+    /// The keys on GitHub, with what the key server changed about them, and the keys of that server
+    std::vector<Key> allKeys(matjson::Value const& config, matjson::Value const& made) {
+        std::vector<Key> out;
+        readKeys(config, out);
+        if (auto changes = made.get("changes"); changes.isOk() && changes.unwrap().isArray()) for (auto const& v : changes.unwrap()) {
+            for (auto& k : out) if (k.id == v["id"].asString().unwrapOr("")) {
+                k.enabled = v["enabled"].asBool().unwrapOr(k.enabled);
+                if (k.owner.empty()) k.owner = v["owner"].asString().unwrapOr("");
+            }
+        }
+        readKeys(made, out);
         return out;
     }
 
@@ -131,9 +149,9 @@ namespace {
     bool fits(Key const& k, std::string const& key) {
         if (k.rank == Rank::Dev) {
 #ifndef GEODE_IS_WINDOWS
-            // A phone cannot write to GitHub, so it cannot claim a key. An unclaimed dev key works there
-            // only for the account of the owner of the mod, spelled exactly like this.
-            if (k.owner.empty()) return k.hash == hashOf(key, "dev") && playerName() == kOwnerAccount;
+            // On a phone a dev key that no device has yet works for the account of the owner of the mod, spelled
+            // exactly like this. The key server has the same rule.
+            if (k.owner.empty() && playerName() == kOwnerAccount) return k.hash == hashOf(key, "dev");
 #endif
             return k.hash == hashOf(key, "dev") && k.owner == hashOf(key, computer());
         }
@@ -146,7 +164,8 @@ namespace {
             State s;
             // The last known answer, for playing without internet
             s.config = Mod::get()->getSavedValue<matjson::Value>("online-config", matjson::Value::object());
-            s.keys = readKeys(s.config);
+            s.made = Mod::get()->getSavedValue<matjson::Value>("online-keys", matjson::Value::object());
+            s.keys = allKeys(s.config, s.made);
             return s;
         }();
         return s;
@@ -164,8 +183,23 @@ namespace {
         if (!config.isObject() || !config["features"].isObject() || !config["keys"].isArray()) return false;
         auto& s = state();
         s.config = std::move(config);
-        s.keys = readKeys(s.config);
+        s.keys = allKeys(s.config, s.made);
         Mod::get()->setSavedValue("online-config", s.config);
+        updateRank();
+        return true;
+    }
+
+    /// An answer of the key server
+    bool acceptKeys(matjson::Value const& answer) {
+        if (!answer.isObject() || !answer["keys"].isArray() || !answer["changes"].isArray()) return false;
+        auto& s = state();
+        s.made = matjson::makeObject({{"keys", answer["keys"]}, {"changes", answer["changes"]}});
+        s.keys = allKeys(s.config, s.made);
+        Mod::get()->setSavedValue("online-keys", s.made);
+        if (auto names = answer.get("names"); names.isOk() && names.unwrap().isObject()) {
+            s.names.clear();
+            for (auto const& [id, name] : names.unwrap()) s.names[id] = name.asString().unwrapOr("");
+        }
         updateRank();
         return true;
     }
@@ -267,19 +301,6 @@ namespace {
         }).detach();
     }
 
-    std::string randomKey(Rank rank) {
-        constexpr std::string_view letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";  // 32, without look-alikes
-        std::string out = rank == Rank::Dev ? "DEV" : "BETA";
-        uint64_t bits = 0;
-        for (int i = 0; i < 20; ++i) {
-            if (i % 10 == 0) bits = utils::random::secureU64();
-            if (i % 5 == 0) out += '-';
-            out += letters[bits % 32];
-            bits /= 32;
-        }
-        return out;
-    }
-
     web::WebRequest request() {
         web::WebRequest r;
         r.userAgent("yf-auto-decorator");
@@ -290,10 +311,35 @@ namespace {
 #endif
         return r;
     }
+
+    /// Reads the keys of the key server.
+    void fetchKeys(geode::Function<void(bool)> done) {
+        async::spawn(request().get(keyServer() + "/keys"), [done = std::move(done)](web::WebResponse response) mutable {
+            auto json = response.ok() ? response.json().ok() : std::nullopt;
+            done(json && acceptKeys(*json));
+        });
+    }
+
+    /// Asks the key server to do something. It decides by the key of this player whether that is allowed.
+    void askServer(std::string const& path, matjson::Value question, std::string const& key, geode::Function<void(Result<matjson::Value>)> done) {
+        question["key"] = key;
+        question["player"] = playerName();
+        if (key.starts_with("DEV")) question["computer"] = computer();  // a dev key belongs to a device
+        auto r = request();
+        r.bodyJSON(question);
+        async::spawn(r.post(keyServer() + path), [done = std::move(done)](web::WebResponse response) mutable {
+            auto json = response.json().ok();
+            if (!json || !json->isObject()) return done(Err("The key server does not answer. Try again in a minute."));
+            if (!response.ok()) return done(Err((*json)["error"].asString().unwrapOr("The key server does not answer. Try again in a minute.")));
+            if (!acceptKeys(*json)) return done(Err("The key server gave an unexpected answer."));
+            done(Ok(std::move(*json)));
+        });
+    }
+    std::string ownKey() { return Mod::get()->getSavedValue<std::string>("key", ""); }
 }
 
-    char const* rankName(Rank rank) { return std::array {"Player", "Beta Playtester", "Dev"}[static_cast<size_t>(rank)]; }
-    char const* rankId(Rank rank) { return std::array {"player", "beta", "dev"}[static_cast<size_t>(rank)]; }
+    char const* rankName(Rank rank) { return std::array {"Player", "Beta Playtester", "Admin", "Dev"}[static_cast<size_t>(rank)]; }
+    char const* rankId(Rank rank) { return std::array {"player", "beta", "admin", "dev"}[static_cast<size_t>(rank)]; }
 
     // ---------------------------------------------------------------- features
     std::span<FeatureInfo const> features() { return kFeatures; }
@@ -331,7 +377,7 @@ namespace {
         return account && account->m_accountID > 0 ? std::string(account->m_username) : "";
     }
 
-    void refresh(Done done) {
+    static void refreshConfig(Done done) {
         // GitHub keeps giving the old answer for a minute. What was just changed here is newer than that.
         if (std::time(nullptr) - state().changed < 120) return done(Ok("Up to date."));
         auto read = [](web::WebResponse const& response) {
@@ -351,11 +397,19 @@ namespace {
         });
     }
 
+    void refresh(Done done) {
+        refreshConfig([done = std::move(done)](Result<std::string> result) mutable {
+            if (ownKey().empty()) return done(std::move(result));  // a player has nothing to do with keys
+            fetchKeys([result = std::move(result), done = std::move(done)](bool) mutable { done(std::move(result)); });
+        });
+    }
+
     void useKey(std::string text, Done done) {
         auto key = clean(std::move(text));
         if (key.size() < 8) return done(Err("This is not a key."));
-        refresh([key, done = std::move(done)](Result<std::string> result) mutable {
+        refreshConfig([key, done = std::move(done)](Result<std::string> result) mutable {
             if (result.isErr()) return done(Err(result.unwrapErr()));
+            fetchKeys([key, done = std::move(done)](bool answered) mutable {
             auto finish = [key](Key const& k) {
                 Mod::get()->setSavedValue("key", key);
                 updateRank();
@@ -366,20 +420,8 @@ namespace {
                     if (!k.enabled) return done(Err("This key is switched off."));
                     if (fits(k, key)) return done(Ok(finish(k)));
                     if (!k.owner.empty()) return done(Err("This key has already been used."));
-#ifndef GEODE_IS_WINDOWS
-                    return done(Err(fmt::format("On a phone this key only works when you are signed in as {}.", kOwnerAccount)));
-#endif
-                    // The first computer claims the key.
-                    auto claim = [id = k.id, owner = hashOf(key, computer())](matjson::Value& config) -> Result<std::string> {
-                        for (auto& v : config["keys"]) {
-                            if (v["id"].asString().unwrapOr("") != id) continue;
-                            if (!v["owner"].asString().unwrapOr("").empty()) return Err("This key has already been used.");
-                            v["owner"] = owner;
-                            return Ok("");
-                        }
-                        return Err("This key does not exist.");
-                    };
-                    return edit("Use a key", claim, [finish, k, done = std::move(done)](Result<std::string> r) mutable {
+                    // The first device gets the key.
+                    return askServer("/claim", matjson::Value::object(), key, [finish, k, done = std::move(done)](Result<matjson::Value> r) mutable {
                         if (r.isErr()) return done(Err(r.unwrapErr()));
                         done(Ok(finish(k)));
                     });
@@ -389,8 +431,10 @@ namespace {
                     return done(Ok(finish(k)));
                 }
             }
-            if (key.starts_with("BETA") && playerName().empty()) return done(Err("Sign in to your Geometry Dash account first."));
-            done(Err("Unknown key, or made for another player. Is it brand new? Try again in a minute."));
+            if (!key.starts_with("DEV") && playerName().empty()) return done(Err("Sign in to your Geometry Dash account first."));
+            if (!answered) return done(Err("The key server does not answer. Try again in a minute."));
+            done(Err("Unknown key, or made for another player."));
+            });
         });
     }
 
@@ -400,36 +444,36 @@ namespace {
     }
 
     // ---------------------------------------------------------------- dev menu
+    std::vector<Key> ownKeys() {
+        if (rank() == Rank::Dev) return keys();
+        std::vector<Key> out;
+        for (auto const& k : keys()) if (state().names.contains(k.id)) out.push_back(k);
+        return out;
+    }
+
+    void listKeys(Done done) {
+        askServer("/list", matjson::Value::object(), ownKey(), [done = std::move(done)](Result<matjson::Value> r) mutable {
+            if (r.isErr()) return done(Err(r.unwrapErr()));
+            done(Ok("A beta key only works for the player it is made for."));
+        });
+    }
+
     void makeKey(Rank rank, std::string player, Done done) {
         player.erase(0, player.find_first_not_of(' '));
         player.erase(player.find_last_not_of(' ') + 1);
         if (rank == Rank::Player) return done(Err("Players do not need a key."));
-        if (rank == Rank::Beta && player.empty()) return done(Err("Type the Geometry Dash name of the player first."));
-        auto key = randomKey(rank);
-        auto id = fmt::format("{:08x}", static_cast<uint32_t>(utils::random::secureU64()));
-        auto hash = hashOf(key, rank == Rank::Dev ? "dev" : lower(player));
-        edit("Add a key", [=](matjson::Value& config) -> Result<std::string> {
-            config["keys"].push(matjson::makeObject({{"id", id}, {"rank", rankId(rank)}, {"hash", hash}, {"owner", ""}, {"enabled", true}}));
-            return Ok(key);
-        }, [id, label = rank == Rank::Dev ? "dev" : player, done = std::move(done)](Result<std::string> result) mutable {
-            if (result.isOk()) {
-                auto labels = Mod::get()->getSavedValue<matjson::Value>("key-labels", matjson::Value::object());
-                labels[id] = label;
-                Mod::get()->setSavedValue("key-labels", labels);
-            }
-            done(std::move(result));
+        if (rank != Rank::Dev && player.empty()) return done(Err("Type the Geometry Dash name of the player first."));
+        askServer("/make", matjson::makeObject({{"rank", rankId(rank)}, {"name", rank == Rank::Dev ? "" : player}}), ownKey(), [done = std::move(done)](Result<matjson::Value> r) mutable {
+            if (r.isErr()) return done(Err(r.unwrapErr()));
+            done(Ok(r.unwrap()["key"].asString().unwrapOr("")));
         });
     }
 
     void setKeyEnabled(std::string id, bool enabled, Done done) {
-        edit(enabled ? "Switch a key on" : "Switch a key off", [=](matjson::Value& config) -> Result<std::string> {
-            for (auto& v : config["keys"]) {
-                if (v["id"].asString().unwrapOr("") != id) continue;
-                v["enabled"] = enabled;
-                return Ok(enabled ? "The key works again." : "The key is switched off.");
-            }
-            return Err("This key does not exist.");
-        }, std::move(done));
+        askServer("/switch", matjson::makeObject({{"id", id}, {"enabled", enabled}}), ownKey(), [enabled, done = std::move(done)](Result<matjson::Value> r) mutable {
+            if (r.isErr()) return done(Err(r.unwrapErr()));
+            done(Ok(enabled ? "The key works again." : "The key is switched off."));
+        });
     }
 
     /// Makes the version that runs here available to everybody, if it was not yet.
@@ -460,6 +504,7 @@ namespace {
     }
 
     std::string keyLabel(std::string const& id) {
+        if (auto it = state().names.find(id); it != state().names.end()) return it->second;
         auto labels = Mod::get()->getSavedValue<matjson::Value>("key-labels", matjson::Value::object());
         return labels.isObject() ? labels[id].asString().unwrapOr("") : "";
     }
@@ -581,7 +626,7 @@ namespace {
                 // The last line is from the mod
                 if (auto at = body.rfind("(Version "); at != std::string::npos) {
                     auto line = body.substr(at, body.find(')', at) - at);
-                    for (auto r : {Rank::Beta, Rank::Dev}) if (line.find(fmt::format("rank {}", rankName(r))) != std::string::npos) rank = r;
+                    for (auto r : {Rank::Beta, Rank::Admin, Rank::Dev}) if (line.find(fmt::format("rank {}", rankName(r))) != std::string::npos) rank = r;
                     if (auto name = line.find(", player "); name != std::string::npos && line.substr(name + 9) != "-") author = line.substr(name + 9);
                 }
                 out.push_back({static_cast<int>(v["number"].asInt().unwrapOr(0)), plain(v["title"].asString().unwrapOr(""), 80), plain(body, 500),

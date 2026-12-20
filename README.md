@@ -17,7 +17,10 @@ Gemaakt voor **GD 2.2091** en **Geode 6.1.0** of nieuwer.
 Zonder key ben je **Player**. Met **Insert Key** in hetzelfde menu krijg je een andere rank:
 
 - **Beta Playtester** krijgt nieuwe onderdelen als eerste. Een beta-key werkt alleen voor de speler voor wie hij gemaakt is.
-- **Dev** kan in het devmenu keys maken en aan- of uitzetten, en kiezen welke rank een onderdeel mag gebruiken. Een dev-key werkt alleen op de eerste computer waarop hij gebruikt wordt. Wijzigen kan alleen met schrijfrechten op deze repository, via een ingelogde [GitHub CLI](https://cli.github.com).
+- **Admin** is een betatester die ook beta keys kan maken, en die kan aan- en uitzetten. Een admin-key werkt alleen voor de speler voor wie hij gemaakt is.
+- **Dev** kan in het devmenu alle soorten keys maken en aan- of uitzetten, en kiezen welke rank een onderdeel mag gebruiken. Een dev-key werkt alleen op het eerste apparaat waarop hij gebruikt wordt.
+
+Keys maken werkt ook op een telefoon: een kleine server controleert met je eigen key of je het mag. Die server bewaart geen keys, alleen een hash, met de naam van de speler voor wie de key is. Onderdelen aanpassen kan alleen op de computer van de eigenaar, via GitHub CLI.
 
 Alle onderdelen en alle versies zijn open voor iedereen. De knop **Update** haalt de nieuwste versie.
 

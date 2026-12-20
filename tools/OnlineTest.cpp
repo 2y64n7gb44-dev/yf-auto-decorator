@@ -1,5 +1,6 @@
 // YFAD_DEV=online : tries the menu in the main menu against the real repository.
-// Makes one dev key and one beta key and switches both off at the end; tools/clean_keys.py removes them.
+// Needs a dev key in the test copy for the dev menu.
+// YFAD_DEV=keys : makes and uses keys of every rank, with a test server.
 // YFAD_DEV=update : presses Update and stops when the new file is in place.
 #include "../src/ModMenu.hpp"
 #include <fstream>
@@ -69,6 +70,37 @@ namespace {
                 if (std::getenv("YFAD_KEY")) m_steps.push_back([this] { useKey(std::getenv("YFAD_KEY"), expect(true, "use a key made outside the game")); });
                 return later(0.1f);
             }
+            if (std::string(std::getenv("YFAD_DEV")) == "keys") {  // with YFAD_KEYSERVER, a test server, and YFAD_KEY, a new dev key on it
+                _putenv_s("YFAD_PLAYER", "Tester");
+                m_steps = {
+                    [this] { forgetKey(); makeKey(Rank::Beta, "Bob", expect(false, "a player makes no keys")); },
+                    [this] { useKey("DEV-WRONG-WRONG-WRONG-WRONG", expect(false, "wrong key")); },
+                    [this] { useKey(std::getenv("YFAD_KEY"), expect(true, "claim and use a dev key")); },
+                    [this] { check(rank() == Rank::Dev, "rank is dev"); makeKey(Rank::Beta, "", expect(false, "a beta key needs a player")); },
+                    [this] { m_menu = ModMenu::open(); DevMenu::open(); later(2.f); },
+                    [this] { press(find("yf.auto-decorator/dev-menu"), "tab-keys"); later(2.f); },
+                    [this] { if (auto i = typeinfo_cast<TextInput*>(find("player-input"))) i->setString("Tester"); devScreenshot("keys_dev"); press(find("yf.auto-decorator/dev-menu"), "new-admin-key"); later(2.f); },
+                    [this] { m_betaKey = clipboard::read(); check(m_betaKey.starts_with("ADMIN-") && keyLabel(keys().back().id) == "Tester", "the button makes an admin key"); m_devId = keys().back().id; later(0.1f); },
+                    [this] { useKey(m_betaKey, expect(true, "use the admin key")); },
+                    [this] { check(rank() == Rank::Admin && rank() > Rank::Beta, "rank is admin"); makeKey(Rank::Admin, "Bob", expect(false, "an admin makes no admin key")); },
+                    [this] { makeKey(Rank::Dev, "", expect(false, "nor a dev key")); },
+                    [this] { for (auto id : {"yf.auto-decorator/dev-menu", "yf.auto-decorator/mod-menu"}) if (auto p = find(id)) p->removeFromParent();
+                        if (auto a = CCDirector::get()->getRunningScene()->getChildByType<FLAlertLayer>(-1)) a->removeFromParent();
+                        m_menu = ModMenu::open(); later(2.5f); },
+                    [this] { devScreenshot("keys_menu"); DevMenu::open(); later(2.f); },
+                    [this] { if (auto i = typeinfo_cast<TextInput*>(find("player-input"))) i->setString("Friend"); press(find("yf.auto-decorator/dev-menu"), "new-beta-key"); later(2.f); },
+                    [this] { m_betaKey = clipboard::read(); m_betaId = keys().back().id; check(m_betaKey.starts_with("BETA-") && ownKeys().size() == 1, "an admin makes a beta key and sees only that one");
+                        if (auto a = CCDirector::get()->getRunningScene()->getChildByType<FLAlertLayer>(-1)) a->removeFromParent(); later(0.5f); },
+                    [this] { devScreenshot("keys_admin"); check(!find("new-dev-key") && !find("tab-features"), "an admin has no buttons of a dev"); setKeyEnabled("222c4bc5", false, expect(false, "switch off a key of another")); },
+                    [this] { _putenv_s("YFAD_PLAYER", "Other"); check(rank() == Rank::Player, "an admin key is for one player"); useKey(m_betaKey, expect(false, "a beta key of another player")); },
+                    [this] { _putenv_s("YFAD_PLAYER", "Friend"); useKey(m_betaKey, expect(true, "the player uses the beta key")); },
+                    [this] { check(rank() == Rank::Beta, "rank is beta"); useKey(std::getenv("YFAD_KEY"), expect(true, "the dev key works again on this device")); },
+                    [this] { setKeyEnabled(m_betaId, false, expect(true, "a dev switches off the beta key")); },
+                    [this] { useKey(m_betaKey, expect(false, "a key that is off")); },
+                    [this] { forgetKey(); later(0.1f); },
+                };
+                return later(1.f);
+            }
             m_steps = {
                 [this] { forgetKey(); devScreenshot("online_main"); check(find("yf.auto-decorator/menu-button"), "red button in the main menu");
                     if (auto b = typeinfo_cast<CCMenuItem*>(find("yf.auto-decorator/menu-button"))) b->activate(); later(2.5f); },
@@ -77,25 +109,13 @@ namespace {
                     check(allowed(Feature::BuildLevel), "players can build levels"); check(!DevMenu::open(), "the dev menu does not open for players");
                     press(menu, "insert-key"); later(0.6f); },
                 [this] { devScreenshot("online_key"); useKey("DEV-WRONG-WRONG-WRONG-WRONG", expect(false, "wrong key")); },
-                [this] { makeKey(Rank::Dev, "", expect(true, "make a dev key", [this](auto k) { m_devKey = k; m_devId = keys().back().id; })); },
-                [this] { useKey(m_devKey, expect(true, "use the dev key")); },
-                [this] { check(rank() == Rank::Dev, "rank is dev"); check(!keys().back().owner.empty(), "the dev key is claimed");
-                    makeKey(Rank::Beta, "", expect(false, "a beta key needs a player")); },
-                [this] { makeKey(Rank::Beta, std::getenv("YFAD_PLAYER"), expect(true, "make a beta key", [this](auto k) { m_betaKey = k; m_betaId = keys().back().id; })); },
                 [this] { m_menu = ModMenu::open(); DevMenu::open(); later(2.f); },
                 [this] { devScreenshot("online_dev"); press(find("yf.auto-decorator/dev-menu"), "tab-keys"); later(0.4f); },
                 [this] { devScreenshot("online_keys"); press(find("yf.auto-decorator/dev-menu"), "tab-feedback"); later(3.f); },
                 [this] { devScreenshot("online_feedback"); press(find("yf.auto-decorator/dev-menu"), "read-0"); later(0.6f); },
                 [this] { devScreenshot("online_read"); press(find("yf.auto-decorator/dev-menu"), "done-0"); later(5.f); },
                 [this] { check(!find("done-0"), "the feedback is off the list"); FeedbackPopup::open(); later(0.6f); },
-                [this] { devScreenshot("online_send"); m_out << feedbackUrl("Bug", "It's 100% broken & \"weird\"") << std::endl; setFeature(Feature::AutoMusic, Rank::Beta, expect(true, "feature for beta")); },
-                [this] { check(allowed(Feature::AutoMusic), "a dev can use beta features"); forgetKey(); check(!allowed(Feature::AutoMusic), "a player cannot");
-                    useKey(m_betaKey, expect(true, "use the beta key")); },
-                [this] { check(rank() == Rank::Beta && allowed(Feature::AutoMusic), "a beta playtester can");
-                    _putenv_s("YFAD_PLAYER", "Somebody Else"); check(rank() == Rank::Player, "another player has no rank with it"); useKey(m_betaKey, expect(false, "another player uses the key")); },
-                [this] { _putenv_s("YFAD_PLAYER", "Tester"); setKeyEnabled(m_betaId, false, expect(true, "switch off the beta key")); },
-                [this] { check(rank() == Rank::Player, "the rank is gone"); setFeature(Feature::AutoMusic, Rank::Player, expect(true, "feature for everybody")); },
-                [this] { check(allowed(Feature::AutoMusic), "players can use it again"); setKeyEnabled(m_devId, false, expect(true, "switch off the dev key")); },
+                [this] { devScreenshot("online_send"); m_out << feedbackUrl("Bug", "It's 100% broken & \"weird\"") << std::endl; later(0.1f); },
             };
             if (std::getenv("YFAD_LOOK")) m_steps.resize(2);  // only look at the menu
             later(1.f);

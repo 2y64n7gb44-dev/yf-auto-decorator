@@ -173,7 +173,7 @@ class $modify(MenuLayer) {
             if (env("YFAD_DEV") == "songs") { devSongs(); return true; }
             if (env("YFAD_DEV") == "platformer") { devPlatformerPlay(); return true; }
             if (env("YFAD_DEV") == "switch") { devSwitches(); return true; }
-            if (env("YFAD_DEV") == "online" || env("YFAD_DEV") == "update" || env("YFAD_DEV") == "leave") { devOnlineTest(); return true; }
+            if (env("YFAD_DEV") == "online" || env("YFAD_DEV") == "update" || env("YFAD_DEV") == "leave" || env("YFAD_DEV") == "keys") { devOnlineTest(); return true; }
             if (env("YFAD_DEV") == "elements") { devElements(); return true; }
             if (env("YFAD_DEV") == "orbs") { devOrbs(); return true; }
             if (env("YFAD_DEV") == "effects") { devEffectTest(); return true; }

@@ -12,7 +12,7 @@ namespace {
     constexpr ccColor3B kGood {130, 255, 130}, kBad {255, 130, 120}, kWait {255, 220, 120};
 
     ccColor3B rankColor(online::Rank rank) {
-        return std::array<ccColor3B, 3> {{{255, 255, 255}, {110, 220, 255}, {255, 90, 90}}}[static_cast<size_t>(rank)];
+        return std::array<ccColor3B, 4> {{{255, 255, 255}, {110, 220, 255}, {255, 200, 70}, {255, 90, 90}}}[static_cast<size_t>(rank)];
     }
 
     CCLabelBMFont* text(CCNode* parent, std::string const& value, CCPoint pos, float scale, char const* font = "bigFont.fnt", CCPoint anchor = {0.5f, 0.5f}) {
@@ -113,7 +113,7 @@ namespace {
         m_player->setString(player.empty() ? "Not signed in to Geometry Dash" : ("Signed in as " + player).c_str());
 
         m_row->removeAllChildren();
-        bool dev = rank == online::Rank::Dev;
+        bool dev = rank >= online::Rank::Admin;
         float step = dev ? 93.f : 120.f, width = step - 14, x = 200 - step * (dev ? 1.5f : 1);
         button(m_row, this, online::restartNeeded() ? "Restart" : "Update", "GJ_button_01.png", width, {x, 38}, menu_selector(ModMenu::onUpdate), "update");
         button(m_row, this, "Insert Key", "GJ_button_02.png", width, {x + step, 38}, menu_selector(ModMenu::onKey), "insert-key");
@@ -130,7 +130,7 @@ namespace {
         lang->setPosition({52, m_mainLayer->getContentSize().height - 18});
         lang->setID("language");
         m_row->addChild(lang);
-        if (dev) button(m_row, this, "Dev Menu", "GJ_button_06.png", width, {x + step * 3, 38}, menu_selector(ModMenu::onDev), "dev-menu");
+        if (dev) button(m_row, this, rank == online::Rank::Dev ? "Dev Menu" : "Admin Menu", "GJ_button_06.png", width, {x + step * 3, 38}, menu_selector(ModMenu::onDev), "dev-menu");
     }
 
     void ModMenu::setStatus(std::string const& value, ccColor3B color) {
@@ -301,7 +301,7 @@ namespace {
     static constexpr int kRows = 5;
 
     DevMenu* DevMenu::open() {
-        if (online::rank() != online::Rank::Dev) return nullptr;
+        if (online::rank() < online::Rank::Admin) return nullptr;
         auto popup = new DevMenu;
         return present(popup, popup->init());
     }
@@ -311,7 +311,9 @@ namespace {
         yfad::lang::attach(this);
         yfad::fitToScreen(this);
         this->setID("dev-menu"_spr);
-        this->setTitle("Dev Menu", "goldFont.fnt", 0.7f, 16.f);
+        m_admin = online::rank() != online::Rank::Dev;
+        if (m_admin) m_tab = 1;  // an admin only makes beta keys
+        this->setTitle(m_admin ? "Admin Menu" : "Dev Menu", "goldFont.fnt", 0.7f, 16.f);
         panel(m_mainLayer, {16, 72, 388, 146});
         m_tabs = CCMenu::create();
         m_tabs->setPosition({0, 0});
@@ -322,20 +324,28 @@ namespace {
         m_listMenu->setPosition({0, 0});
         m_mainLayer->addChild(m_listMenu);
 
-        m_player = TextInput::create(150.f, "Player name", "chatFont.fnt");
+        m_player = TextInput::create(m_admin ? 190.f : 116.f, "Player name", "chatFont.fnt");
         m_player->setFilter("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ");
         m_player->setMaxCharCount(15);
-        m_player->setPosition({95, 48});
+        m_player->setPosition({m_admin ? 130.f : 76.f, 48});
         m_player->setID("player-input");
         m_mainLayer->addChild(m_player);
         m_makeMenu = CCMenu::create();
         m_makeMenu->setPosition({0, 0});
         m_mainLayer->addChild(m_makeMenu);
-        button(m_makeMenu, this, "New Beta Key", "GJ_button_01.png", 104, {232, 48}, menu_selector(DevMenu::onMakeKey), "new-beta-key", 0.6f)->setTag(1);
-        button(m_makeMenu, this, "New Dev Key", "GJ_button_06.png", 104, {348, 48}, menu_selector(DevMenu::onMakeKey), "new-dev-key", 0.6f)->setTag(2);
+        auto make = [&](char const* label, char const* bg, float width, float x, char const* id, online::Rank rank) {
+            button(m_makeMenu, this, label, bg, width, {x, 48}, menu_selector(DevMenu::onMakeKey), id, 0.6f)->setTag(static_cast<int>(rank));
+        };
+        if (m_admin) make("New Beta Key", "GJ_button_01.png", 130, 316, "new-beta-key", online::Rank::Beta);
+        else {
+            make("New Beta Key", "GJ_button_01.png", 82, 182, "new-beta-key", online::Rank::Beta);
+            make("New Admin Key", "GJ_button_02.png", 82, 272, "new-admin-key", online::Rank::Admin);
+            make("New Dev Key", "GJ_button_06.png", 82, 362, "new-dev-key", online::Rank::Dev);
+        }
         m_status = text(m_mainLayer, "", {210, 18}, 0.6f, "chatFont.fnt");
         this->rebuild();
         this->setStatus("Players get a change when they start the game or open the mod menu.");
+        if (m_admin) this->loadKeys();
         return true;
     }
 
@@ -343,14 +353,15 @@ namespace {
         m_tabs->removeAllChildren();
         m_list->removeAllChildren();
         m_listMenu->removeAllChildren();
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < 3 && !m_admin; ++i) {
             constexpr std::array names {"Features", "Keys", "Feedback"}, ids {"tab-features", "tab-keys", "tab-feedback"};
             button(m_tabs, this, names[i], i == m_tab ? "GJ_button_01.png" : "GJ_button_04.png", 92, {110.f + i * 100, 232}, menu_selector(DevMenu::onTab), ids[i], 0.6f)->setTag(i);
         }
         m_player->setVisible(m_tab == 1);
         m_makeMenu->setVisible(m_tab == 1);
 
-        auto const& keys = online::keys();
+        m_keys = online::ownKeys();
+        auto const& keys = m_keys;
         auto features = online::features();
         int count = static_cast<int>(m_tab == 0 ? features.size() : m_tab == 1 ? keys.size() : m_feedback.size()), pages = std::max(1, (count + kRows - 1) / kRows);
         m_page = std::clamp(m_page, 0, pages - 1);
@@ -360,8 +371,8 @@ namespace {
             if (m_tab == 0) {
                 auto rank = online::needed(static_cast<online::Feature>(i));
                 text(m_list, features[i].name, {28, y}, 0.4f, "bigFont.fnt", {0, 0.5f})->limitLabelWidth(190, 0.4f, 0.1f);
-                char const* names[] {"Everybody", "Beta + Dev", "Only Dev"};
-                char const* colors[] {"GJ_button_01.png", "GJ_button_02.png", "GJ_button_06.png"};
+                char const* names[] {"Everybody", "Beta + Dev", "Admin + Dev", "Only Dev"};
+                char const* colors[] {"GJ_button_01.png", "GJ_button_02.png", "GJ_button_03.png", "GJ_button_06.png"};
                 int r = static_cast<int>(rank);
                 button(m_listMenu, this, names[r], colors[r], 120, {328, y}, menu_selector(DevMenu::onFeature), fmt::format("feature-{}", features[i].id).c_str(), 0.6f)->setTag(i);
             } else if (m_tab == 2) {
@@ -419,8 +430,15 @@ namespace {
         m_tab = sender->getTag();
         m_page = 0;
         if (m_tab == 2) return this->loadFeedback();
+        if (m_tab == 1) return this->loadKeys();
         this->rebuild();
-        this->setStatus(m_tab ? "A beta key only works for the player it is made for." : "Click a feature to choose who can use it.");
+        this->setStatus("Click a feature to choose who can use it.");
+    }
+
+    void DevMenu::loadKeys() {
+        if (!this->start("Reading the keys...")) return;
+        this->rebuild();
+        online::listKeys([self = Ref<DevMenu>(this)](Result<std::string> result) { self->finished(std::move(result)); });
     }
 
     void DevMenu::loadFeedback() {
@@ -457,15 +475,16 @@ namespace {
     void DevMenu::onFeature(CCObject* sender) {
         auto feature = static_cast<online::Feature>(sender->getTag());
         // Dev, beta, everybody and back to dev
-        auto rank = static_cast<online::Rank>((static_cast<int>(online::needed(feature)) + 2) % 3);
+        auto const now = online::needed(feature);
+        auto const rank = now == online::Rank::Player ? online::Rank::Dev : now == online::Rank::Beta ? online::Rank::Player : online::Rank::Beta;
         if (!this->start("Saving...")) return;
         online::setFeature(feature, rank, [self = Ref<DevMenu>(this)](auto result) { self->finished(std::move(result)); });
     }
 
     void DevMenu::onToggleKey(CCObject* sender) {
         auto i = static_cast<size_t>(sender->getTag());
-        if (i >= online::keys().size() || !this->start("Saving...")) return;
-        auto key = online::keys()[i];
+        if (i >= m_keys.size() || !this->start("Saving...")) return;
+        auto key = m_keys[i];
         online::setKeyEnabled(key.id, !key.enabled, [self = Ref<DevMenu>(this)](auto result) { self->finished(std::move(result)); });
     }
 
@@ -479,7 +498,7 @@ namespace {
             clipboard::write(key);
             self->finished(Ok("The key is copied."));
             createQuickPopup("New Key", fmt::format("<cg>{}</c>\n\nRank: {}{}\nIt is copied. Keep it now: it <cr>cannot be shown again</c>.", key, online::rankName(rank),
-                rank == online::Rank::Beta ? std::string("\nOnly for: ") + std::string(player) : std::string("\nOnly for the first computer that uses it")), "OK", nullptr, 340.f, nullptr);
+                rank != online::Rank::Dev ? std::string("\nOnly for: ") + std::string(player) : std::string("\nOnly for the first device that uses it")), "OK", nullptr, 340.f, nullptr);
         });
     }
 }
