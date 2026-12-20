@@ -245,7 +245,10 @@ namespace {
                 GEODE_UNWRAP_INTO(auto remote, readRemote());
                 GEODE_UNWRAP_INTO(auto message, change(remote.config));
                 auto text = remote.config.dump(2) + "\n";
+                // Without this GitHub puts the mail address of the account in the public history
+                auto who = matjson::makeObject({{"name", "ikbenyfer"}, {"email", "275467975+ikbenyfer@users.noreply.github.com"}});
                 auto body = matjson::makeObject({
+                    {"author", who}, {"committer", who},
                     {"message", reason}, {"sha", remote.sha},
                     {"content", utils::base64::encode(text, utils::base64::Base64Variant::Normal)}
                 });
