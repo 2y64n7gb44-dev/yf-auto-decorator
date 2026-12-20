@@ -69,5 +69,11 @@
     "hash": "a1eff4346dcd030e2a455314698ec34a88c8b48cc48d579c417cea0bd8963011",
     "owner": "",
     "enabled": true
+  }, {
+    "id": "d16b3c2e",
+    "rank": "beta",
+    "hash": "686bd7643d989998d26f60adc3dea61384a31dfd1b98af29cbb281f535168096",
+    "owner": "",
+    "enabled": true
   }]
 }
