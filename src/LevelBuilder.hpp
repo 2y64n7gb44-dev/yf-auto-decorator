@@ -84,6 +84,7 @@ namespace yfad {
         std::array<int, 3> perfect {};     // frame perfect clicks that were made, at 60, 120 and 240 FPS
         std::vector<Detour> detours;
         std::shared_ptr<BossPlan> boss;    // when there is a fight
+        int buffs = 0;                     // how often it was made harder
         float failedAt = 0;                // where it went wrong, for the tests
     };
 

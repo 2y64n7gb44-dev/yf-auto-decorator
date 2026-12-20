@@ -516,6 +516,32 @@ namespace {
         p.frame(edge, edge, p.w - edge, p.h - edge, 1.1f, Role::Line, 13);
     }
 
+    /// Dark and nearly empty: a thin line inside the edge, and a paler foot
+    void slate(Pen& p, float detail, Rng& rng) {
+        float const small = std::min(p.w, p.h);
+        if (small > 22) p.frame(6, 6, p.w - 6, p.h - 6, 0.7f, Role::Tile, 10);
+        if (small < 45 || detail < 0.2f) return;
+        for (int i = 0; i < 3; ++i) p.rect(0, 0, p.w, p.h * (0.14f + 0.12f * i), Role::Tile, 9, 2);
+        float const x = rng.range(14, std::max(15.f, p.reach() - 6));
+        if (p.h > 70 && rng.chance(0.5f)) p.rect(x, 14, x + 0.8f, p.h - 14, Role::Detail, 11, 3);
+    }
+
+    /// Plain colours, another one for every block
+    void swatch(Pen& p, Rng& rng) {
+        int last = -1;
+        for (float x = 0; x < p.reach() - 1;) {
+            float const left = p.reach() - x, w = left < 75 ? left : 30.f * (1 + rng.below(3));
+            int hue = rng.below(8);
+            if (hue == last) hue = (hue + 3) % 8;
+            last = hue;
+            p.draw([&](Canvas& c) { c.rect(x, 0, x + w, p.h, Role::Sun, ZT1, 8, 0).hue = static_cast<int16_t>(hue > 4 ? hue * 45 - 360 : hue * 45); });
+            if (x > 0) p.rect(x - 0.9f, 0, x + 0.9f, p.h, Role::Line, 12, 1);
+            x += w;
+        }
+        p.rect(0, 0, p.w, std::min(7.f, p.h * 0.2f), Role::Shade, 9, 2);
+        p.rect(0, p.h - std::min(5.f, p.h * 0.15f), p.w, p.h, Role::Shine, 9, 2);
+    }
+
     /// What every large block gets: small corners, and light that falls across it
     void finish(Pen& p, Interior design, float detail, Rng rng) {
         if (detail < 0.35f) return;
@@ -551,7 +577,7 @@ namespace {
     void drawInterior(Canvas& canvas, Box const& box, Interior design, float detail, float density, float glow, Rng rng) {
         Pen p(canvas, box);
         if (detail <= 0.01f) return;
-        if (std::min(p.w, p.h) < 45 && design != Interior::Bricks && design != Interior::Facets && design != Interior::Stripes && design != Interior::Stones && design != Interior::Pixels && design != Interior::Diamonds && design != Interior::Grid) {
+        if (std::min(p.w, p.h) < 45 && design != Interior::Bricks && design != Interior::Facets && design != Interior::Stripes && design != Interior::Stones && design != Interior::Pixels && design != Interior::Diamonds && design != Interior::Grid && design != Interior::Slate && design != Interior::Swatch) {
             // A single row or column: one long inset panel reads better than a tiny pattern.
             if (design != Interior::Soil && design != Interior::Cracks) {
                 p.rect(6, 6, p.w - 6, p.h - 6, Role::Tile, 10);
@@ -595,6 +621,8 @@ namespace {
             case Interior::Slashes: slashes(p, detail, glow, rng); break;
             case Interior::Swell: swell(p, detail, rng); break;
             case Interior::Grid: return grid(p, detail);  // no shine, no shadow: it has to look cheap
+            case Interior::Slate: return slate(p, detail, rng);
+            case Interior::Swatch: return swatch(p, rng);
             case Interior::Tiles:
             case Interior::Plain: break;
         }

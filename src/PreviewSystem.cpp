@@ -87,7 +87,9 @@ namespace yfad {
                 layerNode(o.zLayer)->addChild(batch, blending ? 0 : 1);
             }
             auto sprite = CCSprite::createWithSpriteFrame(frame);
-            sprite->setColor({look.color.r, look.color.g, look.color.b});
+            ccColor3B color {look.color.r, look.color.g, look.color.b};
+            if (o.hue) color = GameToolbox::transformColor(color, cchsv(o.hue, 1, 1, false, false));
+            sprite->setColor(color);
             sprite->setOpacity(static_cast<GLubyte>(look.opacity * 255));
             sprite->setPosition({o.x, o.y + editor::kGroundY});
             sprite->setRotation(o.rot);

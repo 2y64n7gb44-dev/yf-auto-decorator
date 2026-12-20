@@ -1067,6 +1067,42 @@ namespace {
                     }
                     break;
                 }
+                case Backdrop::Acheron: {
+                    for (auto const& layer : kDepths) along(layer, rng.fork(layer.salt), 70 * layer.scale + 30, 210 * layer.scale + 60, [&](float x, Rng& r, Depth const& d) {
+                        float const w = r.range(22, 64) * d.scale, h = r.range(90, 300) * d.scale;
+                        int const order = r.below(6) * 4;
+                        g.rect(x - w / 2, -4, x + w / 2, h, d.role, d.z, order, 1);  // a slab
+                        g.rect(x - w / 2, 0, x - w / 2 + 1.1f, h, Role::Haze, d.z, order + 1, 3), g.rect(x - w / 2, h - 1.1f, x + w / 2, h, Role::Haze, d.z, order + 1, 3);
+                    });
+                    for (int i = per(330); i > 0; --i) {  // one thin square in the air
+                        Vec const p {rng.range(x0 + 60, x1 - 60), rng.range(130, 280)};
+                        float const s = rng.range(16, 42);
+                        if (!taken(p.x, p.y)) for (auto [l, b, e, t] : {std::array {-s, -s, s, -s + 0.9f}, {-s, s - 0.9f, s, s}, {-s, -s, -s + 0.9f, s}, {s - 0.9f, -s, s, s}}) g.rect(p.x + l, p.y + b, p.x + e, p.y + t, Role::Haze, kMid, 30, 3);
+                    }
+                    for (int i = per(34); i > 0; --i) {  // light on the river
+                        float const x = rng.range(x0, x1 - 60), y = rng.range(3, 34), w = rng.range(20, 90);
+                        if (!taken(x + w / 2, y)) g.rect(x, y, x + w, y + 0.9f, Role::Haze, kNear, 40, 3);
+                    }
+                    fog(rng.fork(8), per(200));
+                    break;
+                }
+                case Backdrop::Acu: {
+                    auto tint = [](Placement& o, Rng& r) { int const h = r.below(8) * 45; o.hue = static_cast<int16_t>(h > 180 ? h - 360 : h); };
+                    for (auto const& layer : {kFarthest, kMiddle}) along(layer, rng.fork(layer.salt), 90, 210, [&](float x, Rng& r, Depth const& d) {
+                        float const s = r.range(40, 120) * d.scale;
+                        Vec const p {x, r.range(20, 290)};
+                        if (taken(p.x, p.y)) return;
+                        int const order = r.below(8) * 4;
+                        if (r.chance(0.3f)) tint(g.disc(p, s, Role::BgA, d.z, order, 1), r), g.disc(p, s * 0.55f, Role::Sky, d.z, order + 1, 2);
+                        else tint(g.rect(p.x - s / 2, p.y - s / 2, p.x + s / 2, p.y + s / 2, Role::BgA, d.z, order, 1), r);
+                    });
+                    along(kNearest, rng.fork(5), 60, 170, [&](float x, Rng& r, Depth const& d) {  // a row of coloured blocks on the ground
+                        float const w = r.range(24, 60), h = r.range(14, 90);
+                        tint(g.rect(x - w / 2, -4, x + w / 2, h, Role::Sun, d.z, r.below(4) * 3, 1), r);
+                        g.rect(x - w / 2, h - 1.6f, x + w / 2, h, Role::Line, d.z, 14, 3);
+                    });
+                    break;
+                }
                 case Backdrop::Scuffed: {
                     for (float x = x0; x < x1 - 20;) {  // the squares of the default background
                         float const w = std::min(rng.range(60, 170), x1 - x);

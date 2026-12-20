@@ -31,12 +31,40 @@ namespace yfad::macro {
                     // Back on the normal way: the button as it is there
                     if (next > 0 && way > 0 && step == static_cast<uint32_t>(ways[way - 1]->from + ways[way - 1]->downs.size())) down = level.solution[next - 1].down;
                 }
-                if (down != was) out.push_back({frameOf(step), 1, down});
+                if (down != was) out.push_back({frameOf(step), 1, down, s.x});
                 sim.step(s, down);
             }
-            if (down) out.push_back({frameOf(step), 1, false});
+            if (down) out.push_back({frameOf(step), 1, false, s.x});
             frames = frameOf(step) + 480;  // and a second to cross the end
             return !s.dead && s.x >= level.endX;
+        }
+    }
+
+    void Clicker::start(std::vector<Press> presses) {
+        *this = {};
+        m_presses = std::move(presses);
+        m_lead.assign(m_presses.size(), 0.6f);
+        m_best = m_lead;
+    }
+    bool Clicker::want(double x) {
+        double const step = std::clamp(x - m_last, 1.0, 2.5);
+        m_last = x;
+        while (m_at < m_presses.size() && m_presses[m_at].x <= x + m_lead[m_at] * step) m_down = m_presses[m_at++].down;
+        return m_down;
+    }
+    void Clicker::again() { m_at = 0, m_last = 0, m_down = false; }
+    void Clicker::again(double diedAt) {
+        this->again();
+        if (diedAt > m_far + 3) m_far = diedAt, m_best = m_lead, m_tries = 0;
+        else ++m_tries;
+        m_lead = m_best;
+        auto dice = [&] { m_dice = m_dice * 6364136223846793005ull + 1442695040888963407ull; return static_cast<float>((m_dice >> 40) / double(1 << 24)) * 2 - 1; };
+        // First only the last few clicks and a little, then more
+        int left = 2 + m_tries / 3;
+        for (size_t i = m_presses.size(); i-- > 0 && left;) {
+            if (m_presses[i].x > diedAt + 3) continue;
+            m_lead[i] = std::clamp(m_best[i] + dice() * (1.2f + 0.25f * m_tries), -3.f, 4.f);
+            --left;
         }
     }
 
@@ -149,13 +177,7 @@ namespace yfad::macro {
 
     std::filesystem::path folder() { return std::filesystem::path(Mod::get()->getSaveDir().string()) / "macros"; }
 
-    Result<std::filesystem::path> save(BuildResult const& level, BuildConfig const& config, std::string const& levelName, bool coins, int* got) {
-        if (level.solution.empty()) return Err("This level has no known way through it.");
-        uint32_t frames = 0;
-        int taken = 0;
-        auto presses = pressesOf(level, config, frames, coins ? &taken : nullptr);
-        if (got) *got = taken;
-        if (coins && !taken) return Err("This level has no coins that the bot could get.");
+    Result<std::filesystem::path> save(std::vector<Press> const& presses, uint32_t frames, std::string const& levelName, int coins) {
         std::string name;
         for (char c : levelName.empty() ? std::string("Autobuild level") : levelName) name += std::string("<>:\"/\\|?*").find(c) == std::string::npos && static_cast<unsigned char>(c) >= 32 ? c : '_';
         std::error_code ec;
@@ -166,7 +188,7 @@ namespace yfad::macro {
         auto data = gdr(presses, levelName, frames);
         f.write(reinterpret_cast<char const*>(data.data()), static_cast<std::streamsize>(data.size()));
         if (!f) return Err("Could not write " + path.filename().string());
-        auto two = gdr2(presses, levelName, frames, taken);
+        auto two = gdr2(presses, levelName, frames, coins);
         auto write2 = [&](std::filesystem::path const& to) {
             std::ofstream g(to, std::ios::binary);
             g.write(reinterpret_cast<char const*>(two.data()), static_cast<std::streamsize>(two.size()));

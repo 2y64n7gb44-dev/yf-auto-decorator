@@ -10,22 +10,22 @@ using namespace geode::prelude;
 namespace yfad::macro {
     namespace {
         struct Player {
-            std::vector<Press> presses;
+            Clicker clicker;
+            std::vector<Press> done;  // the clicks of this attempt, on the frames of the game
+            std::string saveAs;
             bool armed = false;    // waits for the next level that is played
             bool active = false;   // that level is being played
-            size_t at = 0;
             bool down = false;
         };
         Player& player() { static Player p; return p; }
     }
 
-    void playNext(std::vector<Press> presses) {
+    void playNext(std::vector<Press> presses, std::string saveAs) {
         auto& p = player();
-        p.presses = std::move(presses);
+        p = {};
+        p.clicker.start(std::move(presses));
+        p.saveAs = std::move(saveAs);
         p.armed = true;
-        p.active = false;
-        p.at = 0;
-        p.down = false;
     }
 
     bool playing() { return player().active; }
@@ -52,7 +52,7 @@ namespace yfad::macro {
         this->setID("macro-popup"_spr);
         this->setTitle("Macro", "goldFont.fnt", 0.7f, 14.f);
 
-        m_info = CCLabelBMFont::create("Play: the game opens your level and the mod plays it for you.\nSave: a .gdr and .gdr2 file for xdBot, Eclipse or Mega Hack.", "chatFont.fnt");
+        m_info = CCLabelBMFont::create("Play: the game opens your level and the mod plays it for you.\nSave: the same, and at the end you get a .gdr and .gdr2 file\nfor xdBot, Eclipse or Mega Hack.", "chatFont.fnt");
         m_info->setScale(0.6f);
         m_info->setAlignment(kCCTextAlignmentCenter);
         m_info->setPosition({150, 115});
@@ -95,24 +95,19 @@ namespace yfad::macro {
         }
     }
 
-    void MacroPopup::onSave(CCObject*) {
-        if (!ready(m_editor)) return m_status("Build a level first; then its macro can be saved.", {255, 190, 90}), this->onClose(nullptr);
-        int got = 0;
-        auto const& built = *editor::lastPlaced();
-        auto saved = save(built, *editor::lastConfig(), m_editor->m_level->m_levelName, m_coins, &got);
-        if (saved.isErr()) return m_status(saved.unwrapErr(), {255, 110, 110}), this->onClose(nullptr);
-        auto what = m_coins ? fmt::format(fmt::runtime(lang::tr(" ({} of {} coins)")), got, built.detours.size()) : std::string();
-        m_status(fmt::format("Saved {}{}. Open it with a bot such as xdBot.", saved.unwrap().filename().string(), what), {130, 255, 130});
-        utils::file::openFolder(folder().string());
-        this->onClose(nullptr);
-    }
+    void MacroPopup::onSave(CCObject*) { this->play(true); }
+    void MacroPopup::onPlay(CCObject*) { this->play(false); }
 
-    void MacroPopup::onPlay(CCObject*) {
+    void MacroPopup::play(bool save) {
         if (!ready(m_editor)) return m_status("Build a level first; then it can be played by the macro.", {255, 190, 90}), this->onClose(nullptr);
+        if (editor::lastPlaced()->solution.empty()) return m_status("This level has no known way through it.", {255, 110, 110}), this->onClose(nullptr);
         uint32_t frames = 0;
         int got = 0;
-        playNext(pressesOf(*editor::lastPlaced(), *editor::lastConfig(), frames, m_coins ? &got : nullptr));
-        log::info("Play macro: {} clicks, {} coins", player().presses.size(), got);
+        auto presses = pressesOf(*editor::lastPlaced(), *editor::lastConfig(), frames, m_coins ? &got : nullptr);
+        log::info("Play macro: {} clicks, {} coins", presses.size(), got);
+        std::string name = m_editor->m_level->m_levelName;
+        if (name.empty()) name = "Autobuild level";
+        playNext(std::move(presses), save ? name : "");
         // The same as Save and Play in the pause menu of the editor
         Ref<LevelEditorLayer> editor = m_editor;
         this->onClose(nullptr);
@@ -134,14 +129,30 @@ class $modify(MacroPlayLayer, PlayLayer) {
     void resetLevel() {
         auto& p = player();
         bool const was = p.active && p.down;
+        bool const died = m_player1 && m_player1->m_isDead;
+        double const x = m_player1 ? m_player1->getPositionX() : 0;
         PlayLayer::resetLevel();
         if (!p.active) return;
-        p.at = 0;
+        if (died) p.clicker.again(x), log::info("Macro: crashed at {}, again with other clicks", x);
+        else p.clicker.again();
+        p.done.clear();
         p.down = false;
         if (was) this->handleButton(false, 1, true);
     }
+    void levelComplete() {
+        auto& p = player();
+        if (p.active && !p.saveAs.empty()) {
+            uint32_t const frame = static_cast<uint32_t>(m_gameState.m_currentProgress);
+            if (p.down) p.done.push_back({frame, 1, false});
+            auto saved = save(p.done, frame + 480, p.saveAs, this->countCollectedUserCoins());
+            if (saved.isOk()) Notification::create(fmt::format(fmt::runtime(yfad::lang::tr("Saved {}")), saved.unwrap().extension().string() + " + .gdr2"), NotificationIcon::Success, 3.f)->show();
+            else Notification::create(saved.unwrapErr(), NotificationIcon::Error, 3.f)->show();
+            p.saveAs.clear();
+        }
+        PlayLayer::levelComplete();
+    }
     void onQuit() {
-        player().active = false;
+        player().active = player().armed = false;
         PlayLayer::onQuit();
     }
 };
@@ -150,14 +161,13 @@ class $modify(MacroGameLayer, GJBaseGameLayer) {
     void processCommands(float dt, bool half, bool last) {
         GJBaseGameLayer::processCommands(dt, half, last);
         auto& p = player();
+        if (!p.armed && !p.active) return;
         auto play = typeinfo_cast<PlayLayer*>(static_cast<GJBaseGameLayer*>(this));
-        if (!play) return;
+        if (!play || !m_player1) return;
         if (p.armed) {
             // The first step of the level that was opened by Play Macro
             p.armed = false;
             p.active = true;
-            p.at = 0;
-            p.down = false;
             auto label = CCLabelBMFont::create(yfad::lang::tr("Autobuild macro is playing").c_str(), "bigFont.fnt");
             label->setScale(0.35f);
             label->setOpacity(160);
@@ -166,12 +176,11 @@ class $modify(MacroGameLayer, GJBaseGameLayer) {
             label->setID("macro-label"_spr);
             play->addChild(label, 1000);
         }
-        if (!p.active) return;
-        auto const frame = m_gameState.m_currentProgress;
-        bool want = p.down;
-        while (p.at < p.presses.size() && p.presses[p.at].frame <= frame) want = p.presses[p.at++].down;
+        if (m_player1->m_isDead) return;
+        bool const want = p.clicker.want(m_player1->getPositionX());
         if (want != p.down) {
             p.down = want;
+            p.done.push_back({static_cast<uint32_t>(m_gameState.m_currentProgress), 1, want});
             this->handleButton(want, 1, true);
         }
     }

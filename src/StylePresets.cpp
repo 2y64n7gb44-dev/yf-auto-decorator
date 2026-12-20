@@ -178,6 +178,16 @@ namespace yfad {
              1.5f, false, 0.0f, 0.15f, 0.0f, 0.5f, 0.2f, 0.1f, 0.2f, 0.2f,
              {P::Plain}, {B::Scuffed},
              {I::Grid}, Trim::None, Support::Pillar},
+            {"acheron", "Acheron", "Dark, gray and minimal: tall slabs in the fog above a still river.",
+             {{{{10,10,12},{24,24,28},{196,196,202},{92,92,100},{226,226,232},{150,150,160},{58,58,66},{104,104,114}}}, {44,44,50}, {16,16,19}},
+             1.2f, false, 0.25f, 0.25f, 0.0f, 0.0f, 0.1f, 0.1f, 0.5f, 0.0f,
+             {P::Plain}, {B::Acheron},
+             {I::Slate}, Trim::None, Support::None},
+            {"acu", "Acu", "Minimal and bright: plain shapes, and every block has another color.",
+             {{{{40,42,74},{255,84,120},{255,255,255},{255,70,110},{255,60,90},{255,60,90},{255,150,170},{255,190,120}}}, {92,196,255}, {255,112,150}},
+             1.8f, false, 0.0f, 0.2f, 0.0f, 0.0f, 0.1f, 0.1f, 0.4f, 0.0f,
+             {P::Plain}, {B::Acu},
+             {I::Swatch}, Trim::None, Support::None},
         }};
         return styles;
     }

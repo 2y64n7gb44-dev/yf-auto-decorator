@@ -1,5 +1,5 @@
 #pragma once
-// Plays a built level by itself: the mod clicks on the frames of its macro.
+// Plays a built level by itself: the mod clicks at the places of its macro.
 #include "Macro.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/ui/Popup.hpp>
@@ -7,7 +7,8 @@
 
 namespace yfad::macro {
     /// The next level that is played is played by the mod, with these clicks
-    void playNext(std::vector<Press> presses);
+    /// With a name the clicks are saved as a macro once the end is reached.
+    void playNext(std::vector<Press> presses, std::string saveAs = "");
     bool playing();
 
     /// Play Macro, Save .gdr and Coins, for the level that was built last
@@ -21,6 +22,7 @@ namespace yfad::macro {
         void onPlay(cocos2d::CCObject*);
         void onSave(cocos2d::CCObject*);
         void onCoins(cocos2d::CCObject*);
+        void play(bool save);
         LevelEditorLayer* m_editor = nullptr;
         Status m_status;
         bool m_coins = true;

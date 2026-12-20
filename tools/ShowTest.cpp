@@ -338,15 +338,23 @@ namespace {
             if (m_kind == "playmacro") {
                 // Build Level, Macro, Play Macro: the level opens and the mod plays it
                 then(5.f, [] {});
-                then(0.5f, [this] { currentConfig().style = 8; DecoratorPopup::open(LevelEditorLayer::get()); });
+                then(0.5f, [this] { currentConfig() = GenerationConfig::forStyle(std::getenv("YFAD_STYLE") ? styleIndex(std::getenv("YFAD_STYLE")) : 8); DecoratorPopup::open(LevelEditorLayer::get()); });
                 then(1.f, [this] { press("build-level"); });
                 then(1.f, [this] { press(std::getenv("YFAD_MACRO_HARD") ? std::getenv("YFAD_MACRO_HARD") : "difficulty-4"); });
                 then(0.3f, [this] { m_hold = true; this->waitBuilt(0); });
                 then(0.5f, [this] { press("build-level"); });
                 then(1.f, [this] { if (std::getenv("YFAD_SHOW_FILM")) devRecordStart(devOut() + "/show_playmacro", 30 * 60); });
+                if (std::getenv("YFAD_TUNE")) {
+                    then(1.f, [this] { devScreenshot("tune_build"), press("tune"); });
+                    then(1.f, [this] { press(std::getenv("YFAD_TUNE")); });
+                    then(5.f, [this] { devScreenshot("tune_done"); });
+                    then(0.3f, [this] { closeTop(); m_hold = true; this->waitBuilt(0); });
+                    then(1.f, [this] { devScreenshot("tune_after"), press("build-level"); });
+                    then(1.f, [] {});
+                }
                 then(1.f, [this] { press("macro"); });
                 then(1.f, [this] { devScreenshot("macro_popup"); });
-                then(0.5f, [this] { press("play-macro"); });
+                then(0.5f, [this] { press(std::getenv("YFAD_SAVE") ? "save-macro" : "play-macro"); });
                 for (int i = 0; i < 100; ++i) then(1.f, [this, i] {
                     auto play = PlayLayer::get();
                     std::ofstream f(devOut() + "/playmacro.txt", std::ios::app);
@@ -359,9 +367,12 @@ namespace {
                         return;
                     }
                     f << i << " x " << play->m_player1->getPositionX() << " attempts " << play->m_attempts << " coins " << play->countCollectedUserCoins() << " end " << play->m_levelEndAnimationStarted << "\n";
-                    if (i == 6) devScreenshot("macro_playing");
+                    if (i == 6 || i == 14 || i == 22) devScreenshot("macro_playing" + std::to_string(i));
                     if (std::getenv("YFAD_SHOW_FILM") && i == 32) { f.close(); this->finish(); }
-                    if (play->m_levelEndAnimationStarted || play->m_attempts > 1) { f.close(); this->finish(); }
+                    static int ended = 0;
+                    ended += play->m_levelEndAnimationStarted;
+                    if (ended == 6) devScreenshot("macro_end");
+                    if (ended > 7 || play->m_attempts > 12) { f.close(); this->finish(); }
                 });
                 then(0.5f, [this] { this->finish(); });
                 later(1.f);
@@ -375,7 +386,9 @@ namespace {
                 then(1.f, [this] { press(std::getenv("YFAD_MACRO_HARD") ? std::getenv("YFAD_MACRO_HARD") : "difficulty-7"); });
                 then(0.3f, [this] { m_hold = true; this->waitBuilt(0); });
                 then(0.5f, [this] {
-                    auto saved = macro::save(*editor::lastPlaced(), *editor::lastConfig(), "Macro Test");
+                    uint32_t length = 0;
+                    auto clicks = macro::pressesOf(*editor::lastPlaced(), *editor::lastConfig(), length);
+                    auto saved = macro::save(clicks, length, "Macro Test", 0);
                     std::ofstream(devOut() + "/macro_saved.txt") << (saved.isOk() ? saved.unwrap().string() : saved.unwrapErr()) << "\n";
                 });
                 then(1.f, [this] {

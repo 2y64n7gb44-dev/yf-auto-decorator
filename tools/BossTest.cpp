@@ -33,6 +33,8 @@ namespace {
         Case {"slaughter", Difficulty::Easy, BossMode::Whole, 30, 1},
         Case {"tidal-wave", Difficulty::Easy, BossMode::Whole, 31, 2},
         Case {"scuffed", Difficulty::Easy, BossMode::Whole, 32, 3},
+        Case {"acheron", Difficulty::Easy, BossMode::Whole, 33, 4},
+        Case {"acu", Difficulty::Easy, BossMode::Whole, 34, 5},
     };
     class BossTest : public CCNode {
         std::ofstream m_out;

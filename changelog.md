@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.0.7
+- **Macro fixed**: it clicked later and later during a level and then crashed. It now clicks at the right place instead of the right time, and when it does crash it tries again with slightly different clicks.
+- **Save .gdr** now plays the level first, and saves the clicks of the run that reached the end.
+- **Buff / Nerf** in Build Level: make the level you just built harder or easier, as often as you want. It can always still be finished, and the coins stay within reach.
+- Two new themes: **Acheron**, dark, gray and minimal, and **Acu**, bright and minimal with another color for every block. Their bosses are **The Ferryman** and **Prism**.
+
 ## v2.0.6
 - **Custom particles** in the decoration: every theme gets its own, such as embers, petals, snow, bubbles, rain or confetti. Switch them off with **Particles**.
 - New theme **Scuffed**: badly decorated on purpose, with default blocks, loose gears and zigzags that go nowhere. Its boss is **Bob**.

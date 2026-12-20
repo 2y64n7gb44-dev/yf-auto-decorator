@@ -8,7 +8,7 @@ namespace {
     // One for every theme, in the order of builtinStyles()
     enum class Kind {
         Cube, Spirit, Monolith, Machine, Skull, Demon, Phoenix, Golem, Alien, Treant, Drone, Furnace, Octopus, Cupcake, Pumpkin, Snowman, Pharaoh, Eye, Door, Rings, Heart,
-        Tiki, Knight, Geode, Oni, Owl, Ghost, Slime, Cloud, Angel, Clown, Butcher, Shark, Bob, Count
+        Tiki, Knight, Geode, Oni, Owl, Ghost, Slime, Cloud, Angel, Clown, Butcher, Shark, Bob, Ferryman, Prism, Count
     };
     static_assert(static_cast<int>(Kind::Count) == kBuiltinStyles);
     constexpr size_t kKinds = static_cast<size_t>(Kind::Count);
@@ -50,6 +50,8 @@ namespace {
         {"The Slaughterer", {24, 8}, {120, 8, 16}, {206, 200, 206}, {255, 96, 80}},
         {"Tidal Shark", {34, 16}, {74, 122, 158}, {226, 242, 250}, {255, 232, 110}},
         {"Bob", {22, 14}, {56, 116, 236}, {0, 200, 60}, {255, 255, 255}},
+        {"The Ferryman", {19, 8}, {52, 52, 58}, {18, 18, 21}, {236, 236, 242}},
+        {"Prism", {20, -6}, {255, 78, 118}, {74, 196, 255}, {255, 255, 255}},
     }};
 
     /// Where the boss hangs: from the player, and above the ground
@@ -712,6 +714,29 @@ namespace {
                 oval({eye.x, eye.y}, 24, 24, Role::Line, 20), oval({eye.x, eye.y}, 18, 18, Role::Accent, 21), oval({eye.x - 3, eye.y + 3}, 8, 8, Role::Line, 22);
                 g.stroke({-28, -14}, {-8, -27}, 6, Role::Line, z, 20, 0), g.stroke({-8, -27}, {12, -24}, 6, Role::Line, z, 20, 0), g.stroke({12, -24}, {31, -10}, 6, Role::Line, z, 20, 0);
                 box(3, -30, 10, 10, Role::Shine, 21, 7);  // one tooth
+                break;
+            }
+            case Kind::Ferryman:  // a hood, a cloak and a long oar
+                glow(230);
+                g.stroke({74, -70}, {74, 84}, 11, Role::Line, z, 0, 0), g.stroke({74, -66}, {74, 80}, 5, Role::Shine, z, 1, 0), g.rect(63, -78, 85, -42, Role::Line, z, 1, 0), g.rect(68, -73, 80, -47, Role::Fill, z, 2, 0);
+                g.stroke({38, -12}, {72, 4}, 17, Role::Line, z, 2, 0), g.stroke({38, -12}, {70, 3}, 9, Role::Fill, z, 3, 0);
+                spike(0, -20, 126, 110, true, Role::Line, 2), spike(0, -18, 110, 94, true, Role::Fill, 3);
+                for (int i = -2; i <= 2; ++i) spike(i * 22.f, -68, 24, 22, false, Role::Line, 2);
+                oval({0, 14}, 92, 96, Role::Line, 4), oval({0, 14}, 82, 86, Role::Fill, 5), oval({0, 8}, 62, 64, Role::Detail, 6);
+                for (float side : {-1.f, 1.f}) oval({side * eye.x, eye.y}, 16, 16, Role::Glow, 20), oval({side * eye.x, eye.y}, 11, 11, Role::Accent, 21);
+                break;
+            case Kind::Prism: {  // plain shapes in loud colours
+                glow(260);
+                for (int i = 0; i < 6; ++i) {
+                    float const a = i * kPi / 3 + 0.5f;
+                    Vec const p {std::cos(a) * 74, std::sin(a) * 66};
+                    g.put(kBlock, p, 1.0f, 1.0f, Role::Line, z, 0, 0).rot = i * 17.f;
+                    auto& o = g.put(kBlock, p, 0.76f, 0.76f, Role::Fill, z, 1, 0);
+                    o.rot = i * 17.f, o.hue = static_cast<int16_t>(i * 60 - 150);
+                }
+                spike(0, 2, 128, 122, true, Role::Line, 2), spike(0, 0, 106, 100, true, Role::Fill, 3), spike(0, -14, 70, 62, true, Role::Detail, 4);
+                eyes(eye.x, eye.y, 23);
+                g.rect(-15, -38, 15, -33, Role::Line, z, 20, 0);
                 break;
             }
             case Kind::Count: break;

@@ -59,6 +59,8 @@ namespace {
             case Backdrop::Desert: return Air::Sand;
             case Backdrop::Tide: return Air::Spray;
             case Backdrop::Scuffed: return Air::Confetti;
+            case Backdrop::Acheron: return Air::Dust;
+            case Backdrop::Acu: return Air::Squares;
             case Backdrop::City: case Backdrop::Rings: case Backdrop::Bokeh: case Backdrop::Liminal: return Air::Dust;
         }
         return Air::Dust;

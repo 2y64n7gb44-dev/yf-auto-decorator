@@ -23,6 +23,7 @@ namespace {
         void takeShot(float) { if (active) devScreenshot(fmt::format("played_{}_{}", index, shot++)); }
         bool active = false, down = false, ended = false;
         int way = 0, deaths = 0;
+        float m_dt = 0;
         static Bot* get() { static Bot* b = [] { auto n = new Bot; n->init(); return n; }(); return b; }
         void later(SEL_SCHEDULE s, float t) { CCScheduler::get()->scheduleSelector(s, this, t, 0, 0.f, false); }
 
@@ -48,6 +49,12 @@ namespace {
             BotStep s {static_cast<float>(p->getPositionX()), static_cast<float>(p->getPositionY()), p->m_yVelocity, p->m_isOnGround, down, p->m_isUpsideDown, p->m_isDashing, p->m_vehicleSize, layer->m_player2 ? static_cast<float>(layer->m_player2->getPositionY()) : 0.f, way, p->m_platformerXVelocity, p->m_decelerationRamp};
             s.frame = layer->m_gameState.m_currentProgress;
             if (result.steps.size() % 60 == 0) result.coins = layer->countCollectedUserCoins();
+            if (std::getenv("YFAD_MACROS")) {  // does the counter of the game go on evenly?
+                static std::ofstream jumps(devOut() + "/jumps.txt");
+                static long last = 0;
+                long const off = static_cast<long>(s.frame) - 2 * static_cast<long>(result.steps.size());
+                if (off != last || result.steps.empty()) jumps << index << " step " << result.steps.size() << " x " << s.x << " frame " << s.frame << " off " << off << " dt " << m_dt << std::endl, last = off;
+            }
             result.steps.push_back(s);
             result.x = s.x; result.y = s.y;
             if (result.steps.size() % 480 == 0) {
@@ -87,6 +94,7 @@ namespace {
 class $modify(GJBaseGameLayer) {
     void processCommands(float dt, bool half, bool last) {
         GJBaseGameLayer::processCommands(dt, half, last);
+        Bot::get()->m_dt = dt;
         if (typeinfo_cast<PlayLayer*>(static_cast<GJBaseGameLayer*>(this))) Bot::get()->step(this);
     }
 };
@@ -133,6 +141,8 @@ void devBuiltLevels() {
         config.seed = seed; config.seconds = seconds; config.difficulty = static_cast<Difficulty>(d);
         config.everything = true;
         config.modes.fill(true);
+        bool const macro = std::getenv("YFAD_MACROS") != nullptr;  // exactly what Play Macro does: buttons on frames
+        if (macro) config.smooth = true;
         if (auto mode = std::getenv("YFAD_MODE")) config.modes.fill(false), config.modes[std::atoi(mode)] = true, config.startMode = static_cast<Mode>(std::atoi(mode));
         auto song = GJGameLevel::create();
         song->m_audioTrack = music::pick(d, static_cast<float>(d), -1);
@@ -154,10 +164,46 @@ void devBuiltLevels() {
                       << " sim " << c->state.y << " v " << c->state.v << " g " << c->state.ground << " mode " << static_cast<int>(c->state.mode) << " down " << s.down << "\n";
             }
             if (off > c->drift && s.x < c->level.endX - 700) c->drift = off, c->driftX = s.x;
+            if (std::getenv("YFAD_MACROS")) {  // where does the game get ahead of the simulator?
+                static std::ofstream f(devOut() + "/ahead.txt");
+                static double was = 0, before = 0;
+                double const off = s.x - c->state.x, gone = s.x - before;
+                if (s.frame == 2) was = off;
+                if (std::abs(off - was) > 0.15) {
+                    f << c->config.seed << "/" << static_cast<int>(c->config.difficulty) << " x " << s.x << " step " << gone << " sim " << c->state.x << " speed " << c->state.speed << " mini " << c->state.mini << " mode " << static_cast<int>(c->state.mode) << " off " << off << " was " << was << " dash " << s.dash << c->state.dash << " near";
+                    for (auto const& o : c->level.objects) if (std::abs(o.x - s.x) < 45 && std::abs(o.y - (s.y - 90)) < 70 && o.id != part::Block) f << " " << o.id << "(" << o.x - s.x << ")";
+                    f << std::endl, was = off;
+                }
+                before = s.x;
+            }
             while (c->next < c->level.solution.size() && c->level.solution[c->next].x <= s.x + 0.6f * static_cast<float>(Simulator::stepX(c->state.speed))) c->down = c->level.solution[c->next++].down;
             c->sim.step(c->state, c->down);
             return c->down;
         };
+        if (macro) {
+            uint32_t frames = 0;
+            int coins = 0;
+            auto clicker = std::make_shared<macro::Clicker>();
+            clicker->start(macro::pressesOf(level, config, frames, std::getenv("YFAD_COINS") ? &coins : nullptr));
+            run.lives = 12;
+            auto record = std::make_shared<std::vector<macro::Press>>();
+            run.input = [clicker, record, x = 0.f, was = false](BotStep const& s) mutable {
+                if (s.frame <= 2 && x > 50) clicker->again(x), record->clear(), was = false;
+                x = s.x;
+                bool const down = clicker->want(s.x);
+                if (down != was) record->push_back({s.frame, 1, down}), was = down;
+                return down;
+            };
+            if (std::getenv("YFAD_REPLAY")) {  // and then what was recorded, by the frames only, as other bots do
+                runs.push_back(run);
+                cases.push_back(std::make_unique<Case>(*c));
+                run.lives = 1;
+                run.input = [record, at = size_t {0}, down = false](BotStep const& s) mutable {
+                    while (at < record->size() && (*record)[at].frame <= s.frame) down = (*record)[at++].down;
+                    return down;
+                };
+            }
+        }
         runs.push_back(run);
         cases.push_back(std::move(c));
     }
@@ -176,7 +222,7 @@ void devBuiltLevels() {
             for (auto const& s : r.steps) if (s.y2) two << fmt::format("{} {} {}\n", s.x, s.y - 90, s.y2 - 90);
         }
         f << (r.completed ? "ok   " : "FAIL ") << "seed " << c.config.seed << " difficulty " << static_cast<int>(c.config.difficulty) << " x " << r.x << " of " << c.level.endX
-          << " y " << r.y - 90 << " killer " << r.killer << " drift " << c.drift << " at " << c.driftX << " mode " << static_cast<int>(c.state.mode) << std::endl;
+          << " y " << r.y - 90 << " killer " << r.killer << " drift " << c.drift << " at " << c.driftX << " mode " << static_cast<int>(c.state.mode) << " coins " << r.coins << " crashed " << Bot::get()->deaths << std::endl;
     }, [] { f << "DONE, " << failed << " failed" << std::endl; std::ofstream(devOut() + "/done.txt") << "ok"; TerminateProcess(GetCurrentProcess(), 0); });
 }
 

@@ -1167,6 +1167,7 @@ namespace {
         if (o.flipY) s += ",5,1";
         if (o.sx != 1.f || o.sy != 1.f) s += fmt::format(",128,{:.4f},129,{:.4f}", o.sx, o.sy);
         if (o.highDetail) s += ",103,1";
+        if (o.hue) s += fmt::format(",41,1,43,{}a1a1a0a0", o.hue);
         // Custom particles in the colour of the object, that are already there when they come into view
         if (o.particles) s += fmt::format(",145,{},147,1,211,1", particleString(static_cast<Air>(o.particles)));
         s += fmt::format(",20,{}", this->layerOf(o));

@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.0.7
+- **Macro gerepareerd**: hij klikte tijdens een level steeds later en ging dan dood. Hij klikt nu op de juiste plek in plaats van op de juiste tijd, en als hij toch doodgaat probeert hij het opnieuw met iets andere kliks.
+- **Save .gdr** speelt het level nu eerst, en bewaart de kliks van de poging die het einde haalde.
+- **Buff / Nerf** in Build Level: maak het level dat je net hebt gebouwd moeilijker of makkelijker, zo vaak als je wilt. Je kunt het altijd nog halen, en de munten blijven bereikbaar.
+- Twee nieuwe thema's: **Acheron**, donker, grijs en minimaal, en **Acu**, fel en minimaal met een andere kleur voor elk blok. De bazen zijn **The Ferryman** en **Prism**.
+
 ## v2.0.6
 - **Eigen particles** in de versiering: elk thema heeft zijn eigen deeltjes, zoals vonken, blaadjes, sneeuw, bubbels, regen of confetti. Uitzetten kan met **Deeltjes**.
 - Nieuw thema **Scuffed**: expres slecht versierd, met standaardblokken, losse tandwielen en zigzags die nergens heen gaan. De baas is **Bob**.

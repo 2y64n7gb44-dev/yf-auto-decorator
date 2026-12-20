@@ -1,5 +1,6 @@
 #include "BuildPopup.hpp"
 #include "MacroPlayer.hpp"
+#include "TunePopup.hpp"
 #include "Language.hpp"
 #include "Fit.hpp"
 #include "BeatPopup.hpp"
@@ -417,6 +418,14 @@ namespace yfad {
             macro->setID("macro");
             m_buttonMenu->addChild(macro);
         }
+        if (online::allowed(online::Feature::Tune)) {
+            auto sprite = ButtonSprite::create("Buff / Nerf", "bigFont.fnt", "GJ_button_03.png", 0.6f);
+            sprite->setScale(0.5f);
+            auto tune = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(BuildPopup::onTune));
+            tune->setPosition({219, 19});
+            tune->setID("tune");
+            m_buttonMenu->addChild(tune);
+        }
         m_buttonMenu->addChild(button);
         this->setStatus("Click a difficulty to build a level.");
         return true;
@@ -425,7 +434,7 @@ namespace yfad {
     void BuildPopup::setStatus(std::string const& value, ccColor3B color) {
         m_status->setString(value.c_str());
         m_status->setColor(color);
-        m_status->limitLabelWidth(online::allowed(online::Feature::Macro) ? 225.f : 300.f, 0.6f, 0.1f);
+        m_status->limitLabelWidth(online::allowed(online::Feature::Tune) ? 155.f : online::allowed(online::Feature::Macro) ? 225.f : 300.f, 0.6f, 0.1f);
     }
 
     void BuildPopup::updateLength() {
@@ -905,6 +914,17 @@ namespace yfad {
         if (m_busy) return;
         Ref<BuildPopup> self = this;
         macro::MacroPopup::open(m_editor, [self](std::string const& text, ccColor3B color) { self->setStatus(text, color); });
+    }
+
+    void BuildPopup::onTune(CCObject*) {
+        if (m_busy) return;
+        TunePopup::open(m_editor, [self = Ref<BuildPopup>(this)](bool decorate) {
+            if (!decorate) return;
+            // The old decoration belongs to the old spikes.
+            auto done = std::move(self->m_done);
+            self->onClose(nullptr);
+            if (done) done(true, "");
+        });
     }
 
     void BuildPopup::onRemove(CCObject*) {

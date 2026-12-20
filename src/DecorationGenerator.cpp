@@ -96,6 +96,13 @@ namespace {
             strip(kGradient, 30, 20, p0, p1, outward, depth, Role::Glow, ZB2, -5, 1);
         }
 
+        /// Themes in which every block has a colour of its own
+        bool colourful() const { return style.interiors[0] == Interior::Swatch; }
+        int16_t hueAt(float x, float y) const {
+            int const h = Rng(static_cast<uint64_t>(std::lround(x) + 100000) * 7919 + static_cast<uint64_t>(std::lround(y) + 10000)).below(8) * 45;
+            return static_cast<int16_t>(h > 180 ? h - 360 : h);
+        }
+
         float glowDepth() const { return style.outerGlow * (8.f + 34.f * glow); }
 
         // ---------------------------------------------------------------- structures
@@ -629,7 +636,14 @@ namespace {
                 }
                 // A light running through the middle and solid ends
                 float h = y1 - y0, my = (y0 + y1) / 2;
-                if (detail > 0.15f && h >= 8 && x1 - x0 >= 24) {
+                if (colourful()) {
+                    for (float x = x0; x < x1 - 1;) {
+                        float const e = x1 - x < 75 ? x1 : x + 60;
+                        rect(x, y0, e, y1, Role::Sun, ZT1, 9, 0).hue = hueAt(x, y0);
+                        if (x > x0) rect(x - 0.9f, y0, x + 0.9f, y1, Role::Line, ZT1, 12, 1);
+                        x = e;
+                    }
+                } else if (detail > 0.15f && h >= 8 && x1 - x0 >= 24) {
                     rect(x0 + 8, my - 0.9f, x1 - 8, my + 0.9f, Role::Detail, ZT1, 18, 2);
                     for (float x = x0 + 15; x < x1 - 6; x += 30) disc({x, my}, std::min(5.f, h * 0.4f), Role::Line, ZT1, 19, 3);
                     fade(x0, x1, y1, -h * 0.8f, Role::Detail, ZT1, 15, 3);
@@ -645,6 +659,11 @@ namespace {
                 f.rot = o.rot;
                 f.flipX = o.flipX;
                 f.flipY = o.flipY;
+                if (colourful()) {
+                    auto tint = f;
+                    tint.base = Role::Sun, tint.zOrder = 9, tint.hue = hueAt(o.x, o.y);
+                    out.push_back(tint);
+                }
 
                 float rad = o.rot * kPi / 180.f, cs = std::cos(rad), sn = std::sin(rad);
                 auto turned = [&](float x, float y) {  // object -> level space, rotation is clockwise
@@ -658,7 +677,7 @@ namespace {
                 Vec outward = turned(-o.rawH / len, o.rawW / len);
                 p0.x += o.x; p1.x += o.x; p0.y += o.y; p1.y += o.y;
                 line(p0, p1, {-outward.x, -outward.y}, style.lineWidth, Role::Line, 20, 0);
-                if (detail > 0.3f && len > 36) {  // a second line, and light along the slope
+                if (detail > 0.3f && len > 36 && !colourful()) {  // a second line, and light along the slope
                     float const in = style.lineWidth + 3, cut = 12 / len;
                     Vec const q0 {p0.x + (p1.x - p0.x) * cut - outward.x * in, p0.y + (p1.y - p0.y) * cut - outward.y * in}, q1 {p1.x - (p1.x - p0.x) * cut - outward.x * in, p1.y - (p1.y - p0.y) * cut - outward.y * in};
                     line(q0, q1, {-outward.x, -outward.y}, 1.2f, Role::Detail, 18, 2);
